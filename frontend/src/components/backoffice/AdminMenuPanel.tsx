@@ -118,7 +118,15 @@ export const AdminMenuPanel = ({
       }
       return a.name.localeCompare(b.name, "es") * direction;
     });
-  }, [dishes, categories, query, categoryFilter, availability, sortKey, sortDir]);
+  }, [
+    dishes,
+    categories,
+    query,
+    categoryFilter,
+    availability,
+    sortKey,
+    sortDir,
+  ]);
 
   const filtersActive =
     query.trim() !== "" || categoryFilter !== "ALL" || availability !== "all";
@@ -280,10 +288,12 @@ export const AdminMenuPanel = ({
 
       <div className="min-h-0 flex-1 overflow-auto rounded-lg bg-canvas-white shadow-sm ring-1 ring-slate-50">
         <table className="w-full min-w-160 text-left text-sm">
-          <thead className="sticky top-0 bg-canvas-white text-sm font-bold tracking-wide text-text-main uppercase">
+          <thead className="sticky top-0 bg-canvas-muted text-sm font-bold tracking-wide text-text-main uppercase">
             <tr className="border-b border-slate-50">
               <th className="px-4 py-3">{sortHeader("name", "Plato")}</th>
-              <th className="px-4 py-3">{sortHeader("category", "Categoría")}</th>
+              <th className="px-4 py-3">
+                {sortHeader("category", "Categoría")}
+              </th>
               <th className="px-4 py-3">{sortHeader("price", "Precio")}</th>
               <th className="px-4 py-3">Estado</th>
               <th className="px-4 py-3 text-right">Acciones</th>
@@ -307,7 +317,7 @@ export const AdminMenuPanel = ({
                 return (
                   <tr
                     key={dish.id}
-                    className="border-b border-slate-50 last:border-b-0"
+                    className="border-b border-slate-50 transition-colors duration-200 last:border-b-0 hover:bg-latte-100"
                   >
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
@@ -328,7 +338,10 @@ export const AdminMenuPanel = ({
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <CategoryPill slug={dish.category} label={categoryLabel} />
+                      <CategoryPill
+                        slug={dish.category}
+                        label={categoryLabel}
+                      />
                     </td>
                     <td className="px-4 py-3 font-semibold text-text-main tabular-nums">
                       {formatEuro(dish.price)}

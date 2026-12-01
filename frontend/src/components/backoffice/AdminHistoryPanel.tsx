@@ -104,7 +104,7 @@ export const AdminHistoryPanel = ({
           </p>
         ) : (
           <table className="w-full min-w-180 text-left text-sm">
-            <thead className="sticky top-0 bg-canvas-white text-sm font-bold tracking-wide text-text-main uppercase">
+            <thead className="sticky top-0 bg-canvas text-sm font-bold tracking-wide text-text-muted uppercase">
               <tr className="border-b border-slate-50">
                 <th className="px-4 py-3">Fecha de cierre</th>
                 <th className="px-4 py-3">Cerrado por</th>
@@ -117,7 +117,7 @@ export const AdminHistoryPanel = ({
               {shifts.map((shift) => (
                 <tr
                   key={shift.id}
-                  className="border-b border-slate-50 last:border-b-0"
+                  className="border-b border-slate-50 transition-colors duration-200 last:border-b-0 hover:bg-latte-100"
                 >
                   <td className="px-4 py-3 font-semibold text-text-main">
                     {shift.endedAt.toLocaleString("es-ES")}
