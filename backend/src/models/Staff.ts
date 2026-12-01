@@ -10,11 +10,6 @@ export const STAFF_ROLES = [
 
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
-/** Determina el avatar por defecto cuando no hay foto. */
-export const STAFF_GENDERS = ["hombre", "mujer"] as const;
-
-export type StaffGender = (typeof STAFF_GENDERS)[number];
-
 const staffSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -23,14 +18,13 @@ const staffSchema = new Schema(
      * Todos los empleados de `cocina` comparten el mismo PIN (un único monitor KDS).
      */
     pinHash: { type: String, required: true, select: false },
-    /** PIN en claro para el listado del backoffice. El login sigue usando `pinHash`. */
-    pin: { type: String, required: true, select: false, trim: true },
+    /** Móvil de contacto: 9 dígitos, empieza por 6 o 7. */
+    phone: { type: String, required: true, trim: true },
     role: {
       type: String,
       required: true,
       enum: STAFF_ROLES,
     },
-    gender: { type: String, enum: STAFF_GENDERS, default: "hombre" },
     imageUrl: { type: String, trim: true, default: undefined },
     active: { type: Boolean, default: true },
   },
@@ -39,6 +33,8 @@ const staffSchema = new Schema(
 
 export type StaffDocument = InferSchemaType<typeof staffSchema> & {
   _id: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
 };
 
 export const Staff: Model<StaffDocument> =

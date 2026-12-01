@@ -1,11 +1,11 @@
 import { apiFormRequest, apiRequest } from "../config/api";
 import type { StaffRole } from "./authService";
-import type { StaffGender, StaffMember } from "../types/staff";
+import type { StaffMember } from "../types/staff";
 
 export type StaffPayload = {
   name: string;
   role: StaffRole;
-  gender: StaffGender;
+  phone: string;
   pin?: string;
   active?: boolean;
 };

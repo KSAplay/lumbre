@@ -105,12 +105,15 @@ JWT_SECRET=una-cadena-larga-aleatoria-y-secreta
 
 ### 3. Datos de demostración (seed)
 
-El seed **vacía** las colecciones y carga zonas, mesas, carta, staff, rondas y avisos de ejemplo:
+Hay dos cargas de demostración. Ambas vacían las colecciones:
 
 ```bash
 # desde backend/
 npm run seed
+npm run seed:apertura
 ```
+
+`npm run seed` deja el servicio a medias (mesas ocupadas, rondas y avisos). `npm run seed:apertura` deja el restaurante a punto de abrir: carta, plano y empleados, mesas libres y sin comandas ni avisos.
 
 **PINs de demo** (tras el seed):
 

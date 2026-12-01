@@ -2,10 +2,8 @@ import fs from "node:fs/promises";
 import type { Request, Response } from "express";
 import mongoose from "mongoose";
 import {
-  STAFF_GENDERS,
   STAFF_ROLES,
   Staff,
-  type StaffGender,
   type StaffRole,
 } from "../models/Staff.js";
 import { removeUploadedFile } from "../middleware/upload.middleware.js";
@@ -15,6 +13,7 @@ import {
   applyKitchenPin,
   assertPinAvailable,
   requireFourDigitPin,
+  resolveKitchenPinHash,
 } from "../utils/staffPin.js";
 import { SOCKET_EVENTS, SOCKET_ROOMS } from "../sockets/events.js";
 import { emitTo } from "../sockets/io.js";
@@ -23,20 +22,19 @@ function mapStaff(doc: {
   _id: mongoose.Types.ObjectId;
   name: string;
   role: StaffRole;
-  gender?: StaffGender | null;
+  phone: string;
   imageUrl?: string | null;
   active?: boolean;
-  pin?: string | null;
+  createdAt?: Date;
 }) {
   return {
     id: String(doc._id),
     name: doc.name,
     role: doc.role,
-    gender: doc.gender === "mujer" ? "mujer" : "hombre",
+    phone: doc.phone,
     ...(doc.imageUrl ? { imageUrl: doc.imageUrl } : {}),
     active: doc.active !== false,
-    sharedPin: doc.role === "cocina",
-    pin: doc.pin ?? "",
+    createdAt: (doc.createdAt ?? new Date()).toISOString(),
   };
 }
 
@@ -47,27 +45,38 @@ function parseRole(value: unknown): StaffRole {
   return value as StaffRole;
 }
 
-function parseGender(value: unknown): StaffGender {
-  if (value === undefined || value === null || value === "") return "hombre";
-  if (typeof value !== "string" || !STAFF_GENDERS.includes(value as StaffGender)) {
-    throw new HttpError(400, "Género no válido");
-  }
-  return value as StaffGender;
-}
-
 function parseName(value: unknown): string {
   const name = typeof value === "string" ? value.trim() : "";
   if (!name) throw new HttpError(400, "El nombre es obligatorio");
   return name;
 }
 
-async function kitchenCredentials(): Promise<{
-  pinHash: string;
-  pin: string;
-} | null> {
-  const cook = await Staff.findOne({ role: "cocina" }).select("+pinHash +pin");
-  if (!cook?.pinHash || !cook.pin) return null;
-  return { pinHash: cook.pinHash, pin: cook.pin };
+/**
+ * Exige el hash compartido de cocina.
+ *
+ * @returns Hash listo para copiar a un cocinero.
+ * @throws HttpError 400 si el PIN de cocina aún no está en Ajustes ni en otro cocinero.
+ */
+async function requireKitchenPinHash(): Promise<string> {
+  const pinHash = await resolveKitchenPinHash();
+  if (!pinHash) {
+    throw new HttpError(
+      400,
+      "Configura el PIN de cocina en Ajustes antes de dar de alta un cocinero",
+    );
+  }
+  return pinHash;
+}
+
+function parsePhone(value: unknown): string {
+  const digits = typeof value === "string" ? value.replace(/\D/g, "") : "";
+  if (!/^[67]\d{8}$/.test(digits)) {
+    throw new HttpError(
+      400,
+      "El teléfono debe tener 9 dígitos y empezar por 6 o 7",
+    );
+  }
+  return digits;
 }
 
 async function ensureAnotherAdmin(excludeId: string): Promise<void> {
@@ -88,51 +97,34 @@ async function ensureAnotherAdmin(excludeId: string): Promise<void> {
  * Lista el personal registrado (sin exponer el hash del PIN).
  */
 export async function listStaff(_req: Request, res: Response): Promise<void> {
-  const staff = await Staff.find().select("+pin").sort({ role: 1, name: 1 }).lean();
+  const staff = await Staff.find().sort({ role: 1, name: 1 }).lean();
   res.json({ staff: staff.map(mapStaff) });
 }
 
 /**
- * Crea un empleado. Cocina hereda o actualiza el PIN compartido del monitor KDS.
+ * Crea un empleado. Cocina copia el PIN compartido ya guardado en Ajustes.
  */
 export async function createStaff(req: Request, res: Response): Promise<void> {
   const name = parseName(req.body?.name);
   const role = parseRole(req.body?.role);
-  const gender = parseGender(req.body?.gender);
+  const phone = parsePhone(req.body?.phone);
   const pinRaw =
     typeof req.body?.pin === "string" ? req.body.pin.trim() : "";
 
   let pinHash: string;
-  let pinPlain: string;
-
   if (role === "cocina") {
-    if (pinRaw) {
-      pinPlain = requireFourDigitPin(pinRaw);
-      await assertPinAvailable(pinPlain, "cocina");
-      pinHash = await applyKitchenPin(pinPlain);
-    } else {
-      const existing = await kitchenCredentials();
-      if (!existing) {
-        throw new HttpError(
-          400,
-          "Indica el PIN compartido de cocina (aún no hay ninguno)",
-        );
-      }
-      pinHash = existing.pinHash;
-      pinPlain = existing.pin;
-    }
+    pinHash = await requireKitchenPinHash();
   } else {
-    pinPlain = requireFourDigitPin(pinRaw);
-    await assertPinAvailable(pinPlain, role);
-    pinHash = await hashPin(pinPlain);
+    const pin = requireFourDigitPin(pinRaw);
+    await assertPinAvailable(pin, role);
+    pinHash = await hashPin(pin);
   }
 
   const staff = await Staff.create({
     name,
     role,
-    gender,
+    phone,
     pinHash,
-    pin: pinPlain,
     active: true,
   });
 
@@ -141,7 +133,8 @@ export async function createStaff(req: Request, res: Response): Promise<void> {
 }
 
 /**
- * Actualiza nombre, rol, género, PIN u activo.
+ * Actualiza nombre, teléfono, rol, PIN u activo.
+ * El PIN de cocina no se cambia aquí: se copia el hash compartido.
  */
 export async function patchStaff(req: Request, res: Response): Promise<void> {
   const id = String(req.params.id ?? "");
@@ -149,7 +142,7 @@ export async function patchStaff(req: Request, res: Response): Promise<void> {
     throw new HttpError(404, "Empleado no encontrado");
   }
 
-  const staff = await Staff.findById(id).select("+pinHash +pin");
+  const staff = await Staff.findById(id).select("+pinHash");
   if (!staff) {
     throw new HttpError(404, "Empleado no encontrado");
   }
@@ -158,13 +151,13 @@ export async function patchStaff(req: Request, res: Response): Promise<void> {
     staff.name = parseName(req.body.name);
   }
 
+  if (req.body?.phone !== undefined) {
+    staff.phone = parsePhone(req.body.phone);
+  }
+
   const nextRole =
     req.body?.role !== undefined ? parseRole(req.body.role) : staff.role;
   const roleChanged = nextRole !== staff.role;
-
-  if (req.body?.gender !== undefined) {
-    staff.gender = parseGender(req.body.gender);
-  }
 
   if (typeof req.body?.active === "boolean") {
     if (req.body.active === false && staff.role === "backoffice") {
@@ -177,22 +170,8 @@ export async function patchStaff(req: Request, res: Response): Promise<void> {
     typeof req.body?.pin === "string" ? req.body.pin.trim() : "";
 
   if (nextRole === "cocina") {
-    if (pinRaw) {
-      const pin = requireFourDigitPin(pinRaw);
-      await assertPinAvailable(pin, "cocina", id);
-      const pinHash = await applyKitchenPin(pin);
-      staff.pinHash = pinHash;
-      staff.pin = pin;
-    } else if (roleChanged) {
-      const existing = await kitchenCredentials();
-      if (!existing) {
-        throw new HttpError(
-          400,
-          "Indica el PIN compartido de cocina (aún no hay ninguno)",
-        );
-      }
-      staff.pinHash = existing.pinHash;
-      staff.pin = existing.pin;
+    if (roleChanged || !staff.pinHash) {
+      staff.pinHash = await requireKitchenPinHash();
     }
     staff.role = "cocina";
   } else {
@@ -200,7 +179,6 @@ export async function patchStaff(req: Request, res: Response): Promise<void> {
       const pin = requireFourDigitPin(pinRaw);
       await assertPinAvailable(pin, nextRole, id);
       staff.pinHash = await hashPin(pin);
-      staff.pin = pin;
     } else if (roleChanged && staff.role === "cocina") {
       throw new HttpError(
         400,

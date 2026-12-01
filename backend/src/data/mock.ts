@@ -1,6 +1,6 @@
 import type { KitchenAlertType, OrderStatus } from "../models/Order.js";
 import type { NotificationType } from "../models/Notification.js";
-import type { StaffGender, StaffRole } from "../models/Staff.js";
+import type { StaffRole } from "../models/Staff.js";
 import type {
   TableOrientation,
   TableShape,
@@ -19,9 +19,15 @@ import type {
 
 export type MockStaff = {
   name: string;
+  /** PIN de demo. El seed guarda solo su hash. */
   pin: string;
   role: StaffRole;
-  gender: StaffGender;
+  /** Móvil de 9 dígitos. */
+  phone: string;
+  /** Antigüedad del alta, en días. */
+  daysAgo: number;
+  /** Ruta pública del retrato de demo (`/uploads/staff/…`). */
+  imageUrl: string;
 };
 
 export type MockCategory = {
@@ -37,7 +43,6 @@ export type MockDish = {
   description: string;
   imageUrl: string;
   isAvailable: boolean;
-  options?: { name: string; choices: string[] }[];
 };
 
 export type MockWall = {
@@ -113,11 +118,46 @@ const SQUARE_CORNERS = {
 } as const;
 
 export const staffMock: MockStaff[] = [
-  { name: "Laura Méndez", pin: "1111", role: "recepcion", gender: "mujer" },
-  { name: "Andrés Quispe", pin: "2222", role: "cocina", gender: "hombre" },
-  { name: "Camila Torres", pin: "2222", role: "cocina", gender: "mujer" },
-  { name: "Diego Soto", pin: "3333", role: "camarero", gender: "hombre" },
-  { name: "Kenny Saavedra", pin: "9999", role: "backoffice", gender: "hombre" },
+  {
+    name: "Marta Sánchez Romero",
+    pin: "1111",
+    role: "recepcion",
+    phone: "612448193",
+    daysAgo: 480,
+    imageUrl: "/uploads/staff/marta-sanchez-romero.png",
+  },
+  {
+    name: "Alejandro Martínez López",
+    pin: "2222",
+    role: "cocina",
+    phone: "623771540",
+    daysAgo: 310,
+    imageUrl: "/uploads/staff/alejandro-martinez-lopez.png",
+  },
+  {
+    name: "Lucía Rodríguez Pérez",
+    pin: "2222",
+    role: "cocina",
+    phone: "634220816",
+    daysAgo: 190,
+    imageUrl: "/uploads/staff/lucia-rodriguez-perez.png",
+  },
+  {
+    name: "Pablo García Méndez",
+    pin: "3333",
+    role: "camarero",
+    phone: "645903278",
+    daysAgo: 75,
+    imageUrl: "/uploads/staff/pablo-garcia-mendez.png",
+  },
+  {
+    name: "Daniel Fernández Castro",
+    pin: "9999",
+    role: "backoffice",
+    phone: "656118047",
+    daysAgo: 540,
+    imageUrl: "/uploads/staff/daniel-fernandez-castro.png",
+  },
 ];
 
 /**
@@ -229,12 +269,6 @@ export const dishesMock: MockDish[] = [
       "Pescado fresco del día en leche de tigre de ají limo, acompañado de camote glaseado, choclo desgranado y cancha serrana crujiente.",
     imageUrl: "/uploads/dishes/ceviche-clasico.png",
     isAvailable: true,
-    options: [
-      {
-        name: "Nivel de Picante",
-        choices: ["Sin picante", "Medio", "Picante tradicional"],
-      },
-    ],
   },
   {
     code: 2,
@@ -275,12 +309,6 @@ export const dishesMock: MockDish[] = [
       "Tiras de solomillo salteadas al wok a fuego alto con cebolla roja, tomate, ají amarillo y cilantro. Acompañado de papas fritas y arroz blanco.",
     imageUrl: "/uploads/dishes/lomo-saltado.png",
     isAvailable: true,
-    options: [
-      {
-        name: "Término de la carne",
-        choices: ["Jugoso", "En su punto", "Bien cocido"],
-      },
-    ],
   },
   {
     code: 6,

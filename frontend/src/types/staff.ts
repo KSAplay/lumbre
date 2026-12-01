@@ -1,14 +1,12 @@
 import type { StaffRole } from "../services/authService";
 
-export type StaffGender = "hombre" | "mujer";
-
 export type StaffMember = {
   id: string;
   name: string;
   role: StaffRole;
-  gender: StaffGender;
+  phone: string;
   imageUrl?: string;
   active: boolean;
-  sharedPin: boolean;
-  pin: string;
+  /** Fecha de alta en ISO 8601. */
+  createdAt: string;
 };

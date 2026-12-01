@@ -1,3 +1,4 @@
+import { readKitchenPinHash, saveKitchenPinHash } from "../models/Settings.js";
 import { Staff, type StaffRole } from "../models/Staff.js";
 import { HttpError } from "./httpError.js";
 import { hashPin, verifyPin } from "./password.js";
@@ -29,14 +30,29 @@ export async function assertPinAvailable(
 }
 
 /**
- * Recalcula el hash y lo aplica a todos los empleados de cocina.
+ * Hash del PIN de cocina: el de ajustes o, si aún no está, el de un cocinero.
+ *
+ * @returns Hash compartido, o `null` si no hay ninguno.
+ */
+export async function resolveKitchenPinHash(): Promise<string | null> {
+  const stored = await readKitchenPinHash();
+  if (stored) return stored;
+  const cook = await Staff.findOne({ role: "cocina" })
+    .sort({ active: -1 })
+    .select("+pinHash");
+  return cook?.pinHash ?? null;
+}
+
+/**
+ * Recalcula el hash, lo guarda en ajustes y lo aplica a todos los cocineros.
  *
  * @param pin - PIN compartido de 4 dígitos.
  * @returns Hash resultante.
  */
 export async function applyKitchenPin(pin: string): Promise<string> {
   const pinHash = await hashPin(pin);
-  await Staff.updateMany({ role: "cocina" }, { $set: { pinHash, pin } });
+  await saveKitchenPinHash(pinHash);
+  await Staff.updateMany({ role: "cocina" }, { $set: { pinHash } });
   return pinHash;
 }
 

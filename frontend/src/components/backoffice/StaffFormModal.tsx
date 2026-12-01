@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { User, UserRound } from "lucide-react";
+import { User } from "lucide-react";
 import { mediaUrl } from "../../config/api";
 import { STAFF_ROLE_LABELS, STAFF_ROLE_OPTIONS } from "../../constants/staffRoles";
 import type { StaffRole } from "../../services/authService";
@@ -8,7 +8,7 @@ import {
   updateStaff,
   uploadStaffPhoto,
 } from "../../services/staffService";
-import type { StaffGender, StaffMember } from "../../types/staff";
+import type { StaffMember } from "../../types/staff";
 import { AdminDialog } from "./AdminDialog";
 import { AdminSelect } from "./AdminSelect";
 import { ImageDropZone } from "./ImageDropZone";
@@ -25,7 +25,8 @@ const fieldClass =
   "w-full rounded-lg border-0 bg-canvas-muted px-3 py-2.5 text-sm text-text-main outline-none ring-1 ring-slate-50 focus:ring-2 focus:ring-terracotta-200";
 
 /**
- * Modal para crear o editar un empleado y su PIN de acceso.
+ * Modal para crear o editar un empleado.
+ * El PIN de cocina no se pide: es el compartido de Configuración.
  */
 export const StaffFormModal = ({
   open,
@@ -36,7 +37,7 @@ export const StaffFormModal = ({
 }: StaffFormModalProps) => {
   const [name, setName] = useState("");
   const [role, setRole] = useState<StaffRole>("camarero");
-  const [gender, setGender] = useState<StaffGender>("hombre");
+  const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -48,7 +49,7 @@ export const StaffFormModal = ({
     setAppliedKey(formKey);
     setName(staff?.name ?? "");
     setRole(staff?.role ?? "camarero");
-    setGender(staff?.gender ?? "hombre");
+    setPhone(staff?.phone ?? "");
     setPin("");
     setFile(null);
     setPreview(staff?.imageUrl ? mediaUrl(staff.imageUrl) : null);
@@ -59,7 +60,7 @@ export const StaffFormModal = ({
   }
 
   const isKitchen = role === "cocina";
-  const pinRequired = !staff || (staff.role === "cocina" && role !== "cocina");
+  const pinRequired = !isKitchen && (!staff || staff.role === "cocina");
 
   useEffect(() => {
     if (!file) return;
@@ -70,11 +71,16 @@ export const StaffFormModal = ({
 
   const handleSubmit = async () => {
     const trimmed = name.trim();
+    const phoneDigits = phone.replace(/\D/g, "");
     if (!trimmed) {
       onError("El nombre es obligatorio.");
       return;
     }
-    if (pin && !/^\d{4}$/.test(pin)) {
+    if (!/^[67]\d{8}$/.test(phoneDigits)) {
+      onError("El teléfono debe tener 9 dígitos y empezar por 6 o 7.");
+      return;
+    }
+    if (!isKitchen && pin && !/^\d{4}$/.test(pin)) {
       onError("El PIN debe tener 4 dígitos.");
       return;
     }
@@ -88,8 +94,8 @@ export const StaffFormModal = ({
       const payload = {
         name: trimmed,
         role,
-        gender,
-        ...(pin ? { pin } : {}),
+        phone: phoneDigits,
+        ...(!isKitchen && pin ? { pin } : {}),
       };
       const saved = staff
         ? await updateStaff(staff.id, payload)
@@ -136,9 +142,9 @@ export const StaffFormModal = ({
       <div className="flex flex-col gap-4">
         <ImageDropZone
           previewUrl={preview}
-          hint="Foto opcional. Si no hay, se usa el icono de género."
+          hint="Foto opcional. Si no hay, se usa un icono."
           shape="circle"
-          emptyIcon={gender === "mujer" ? UserRound : User}
+          emptyIcon={User}
           onFile={setFile}
         />
         <label className="flex flex-col gap-1.5">
@@ -155,6 +161,21 @@ export const StaffFormModal = ({
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1.5">
             <span className="text-[11px] font-semibold tracking-wide text-text-muted uppercase">
+              Teléfono
+            </span>
+            <input
+              inputMode="numeric"
+              maxLength={9}
+              value={phone}
+              onChange={(e) =>
+                setPhone(e.target.value.replace(/\D/g, "").slice(0, 9))
+              }
+              placeholder="600000000"
+              className={fieldClass}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-semibold tracking-wide text-text-muted uppercase">
               Rol
             </span>
             <AdminSelect
@@ -167,52 +188,32 @@ export const StaffFormModal = ({
               }))}
             />
           </label>
-          <fieldset className="flex flex-col gap-1.5">
-            <legend className="text-[11px] font-semibold tracking-wide text-text-muted uppercase">
-              Género
-            </legend>
-            <div className="flex gap-2 pt-1">
-              {(["hombre", "mujer"] as const).map((value) => (
-                <label
-                  key={value}
-                  className={`flex flex-1 cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-sm font-bold ring-1 transition-colors ${
-                    gender === value
-                      ? "bg-terracotta-100 text-terracotta-400 ring-terracotta-200"
-                      : "bg-canvas-muted text-text-muted ring-slate-50"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="staff-gender"
-                    value={value}
-                    checked={gender === value}
-                    onChange={() => setGender(value)}
-                    className="sr-only"
-                  />
-                  {value === "hombre" ? "Hombre" : "Mujer"}
-                </label>
-              ))}
-            </div>
-          </fieldset>
         </div>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-semibold tracking-wide text-text-muted uppercase">
-            PIN de 4 dígitos
-          </span>
-          <input
-            inputMode="numeric"
-            maxLength={4}
-            value={pin}
-            onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
-            placeholder={staff ? "Dejar vacío para no cambiar" : "0000"}
-            className={fieldClass}
-          />
-          <span className="text-[11px] text-text-muted">
-            {isKitchen
-              ? "Los cocineros comparten el mismo PIN del monitor KDS."
-              : "PIN individual para acceder a su panel."}
-          </span>
-        </label>
+        {isKitchen ? (
+          <p className="text-[11px] text-text-muted">
+            Los cocineros usan el PIN compartido del monitor KDS. Se cambia en
+            Configuración.
+          </p>
+        ) : (
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-semibold tracking-wide text-text-muted uppercase">
+              PIN de 4 dígitos
+            </span>
+            <input
+              inputMode="numeric"
+              maxLength={4}
+              value={pin}
+              onChange={(e) =>
+                setPin(e.target.value.replace(/\D/g, "").slice(0, 4))
+              }
+              placeholder={staff ? "Dejar vacío para no cambiar" : "0000"}
+              className={fieldClass}
+            />
+            <span className="text-[11px] text-text-muted">
+              PIN individual para acceder a su panel.
+            </span>
+          </label>
+        )}
       </div>
     </AdminDialog>
   );

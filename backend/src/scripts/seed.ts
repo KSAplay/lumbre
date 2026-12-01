@@ -15,7 +15,11 @@ import { Category } from "../models/Category.js";
 import { MenuItem } from "../models/MenuItem.js";
 import { Notification } from "../models/Notification.js";
 import { Order } from "../models/Order.js";
-import { SETTINGS_KEY, Settings } from "../models/Settings.js";
+import {
+  SETTINGS_KEY,
+  Settings,
+  saveKitchenPinHash,
+} from "../models/Settings.js";
 import { Shift } from "../models/Shift.js";
 import { Staff } from "../models/Staff.js";
 import { Table } from "../models/Table.js";
@@ -136,20 +140,28 @@ async function seed(): Promise<void> {
   console.log("[seed] Staff…");
   let receptionId: string | undefined;
   let receptionName = "Recepción";
+  const kitchenPin = staffMock.find((s) => s.role === "cocina")?.pin;
+  const kitchenPinHash = kitchenPin ? await hashPin(kitchenPin) : undefined;
   for (const s of staffMock) {
+    const pinHash =
+      s.role === "cocina" && kitchenPinHash
+        ? kitchenPinHash
+        : await hashPin(s.pin);
     const doc = await Staff.create({
       name: s.name,
-      pinHash: await hashPin(s.pin),
-      pin: s.pin,
+      phone: s.phone,
+      pinHash,
       role: s.role,
-      gender: s.gender,
+      imageUrl: s.imageUrl,
       active: true,
+      createdAt: new Date(now - s.daysAgo * 86_400_000),
     });
     if (s.role === "recepcion" && !receptionId) {
       receptionId = String(doc._id);
       receptionName = doc.name;
     }
   }
+  if (kitchenPinHash) await saveKitchenPinHash(kitchenPinHash);
 
   console.log("[seed] Carta…");
   const categoryIdBySlug = new Map<string, string>();
@@ -180,7 +192,6 @@ async function seed(): Promise<void> {
       description: dish.description,
       imageUrl: dish.imageUrl,
       isAvailable: dish.isAvailable,
-      ...(dish.options ? { options: dish.options } : {}),
     });
     dishByCode.set(dish.code, {
       _id: String(doc._id),

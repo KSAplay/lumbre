@@ -39,12 +39,14 @@ lerna-debug.log*
 
 # -----------------------------------------------------------------------------
 # Backend: subidas de multer (runtime)
-# Se conserva la estructura y las imágenes seed de platos (demo / seed).
+# Se conserva la estructura y las imágenes seed de platos y staff (demo / seed).
 # -----------------------------------------------------------------------------
 backend/uploads/**
 !backend/uploads/.gitkeep
 !backend/uploads/dishes/
 !backend/uploads/dishes/**
+!backend/uploads/staff/
+!backend/uploads/staff/**
 
 # -----------------------------------------------------------------------------
 # Editor e IDE

@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
-import { Plus, Share2, User, UserRound, Users } from "lucide-react";
+import { Plus, User, Users } from "lucide-react";
 import { ConfirmModal } from "../ui/ConfirmModal";
 import { LoadErrorState } from "../ui/LoadErrorState";
 import { mediaUrl } from "../../config/api";
-import { STAFF_ROLE_ICONS, STAFF_ROLE_LABELS } from "../../constants/staffRoles";
+import {
+  STAFF_ROLE_ICONS,
+  STAFF_ROLE_LABELS,
+} from "../../constants/staffRoles";
 import { listStaff, updateStaff } from "../../services/staffService";
 import { SOCKET_EVENTS } from "../../services/socketEvents";
 import { useSocketRefresh } from "../../hooks/useSocketRefresh";
@@ -11,8 +14,23 @@ import type { StaffMember } from "../../types/staff";
 import { StaffFormModal } from "./StaffFormModal";
 
 /**
- * Gestión de personal: alta, edición, foto, PIN y desactivación.
+ * Gestión de personal: alta, edición, foto y desactivación.
  */
+
+/** Agrupa un móvil de 9 dígitos para leerlo en la tabla. */
+function formatPhone(phone: string): string {
+  if (!phone) return "";
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length !== 9) return phone;
+  return `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
+}
+
+/** Fecha de alta, sin hora. */
+function formatHiredOn(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("es-ES");
+}
 export const AdminStaffPanel = ({
   onFeedback,
 }: {
@@ -110,7 +128,7 @@ export const AdminStaffPanel = ({
         <div>
           <h1 className="text-xl font-bold text-text-main">Personal</h1>
           <p className="mt-1 text-sm text-text-muted">
-            Empleados, roles y PIN de acceso a los paneles.
+            Empleados, roles y fecha de alta.
           </p>
         </div>
         <button
@@ -127,24 +145,24 @@ export const AdminStaffPanel = ({
       </header>
 
       <div className="min-h-0 flex-1 overflow-auto rounded-lg bg-canvas-white shadow-sm ring-1 ring-slate-50">
-        <table className="w-full min-w-160 text-left text-sm">
-          <thead className="sticky top-0 bg-canvas-white text-sm font-bold tracking-wide text-text-main uppercase">
+        <table className="w-full min-w-180 text-left text-sm">
+          <thead className="sticky top-0 bg-canvas-muted text-sm font-bold tracking-wide text-text-main uppercase">
             <tr className="border-b border-slate-50">
               <th className="px-4 py-3">Empleado</th>
               <th className="px-4 py-3">Rol</th>
-              <th className="px-4 py-3">PIN</th>
+              <th className="px-4 py-3">Teléfono</th>
+              <th className="px-4 py-3">Alta</th>
               <th className="px-4 py-3">Estado</th>
               <th className="px-4 py-3 text-right">Acciones</th>
             </tr>
           </thead>
           <tbody>
             {staff.map((member) => {
-              const AvatarIcon = member.gender === "mujer" ? UserRound : User;
               const RoleIcon = STAFF_ROLE_ICONS[member.role];
               return (
                 <tr
                   key={member.id}
-                  className="border-b border-slate-50 last:border-b-0"
+                  className="border-b border-slate-50 transition-colors duration-200 last:border-b-0 hover:bg-latte-100"
                 >
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
@@ -156,7 +174,7 @@ export const AdminStaffPanel = ({
                         />
                       ) : (
                         <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-canvas-muted text-text-muted">
-                          <AvatarIcon className="size-5" strokeWidth={2} />
+                          <User className="size-5" strokeWidth={2} />
                         </span>
                       )}
                       <span className="font-semibold text-text-main">
@@ -174,17 +192,11 @@ export const AdminStaffPanel = ({
                       {STAFF_ROLE_LABELS[member.role]}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-text-main tabular-nums">
-                      {member.pin || "••••"}
-                      {member.sharedPin && (
-                        <Share2
-                          className="size-3.5 text-terracotta-400"
-                          strokeWidth={2.2}
-                          aria-label="PIN compartido"
-                        />
-                      )}
-                    </span>
+                  <td className="px-4 py-3 font-semibold text-text-main tabular-nums">
+                    {formatPhone(member.phone)}
+                  </td>
+                  <td className="px-4 py-3 text-text-muted tabular-nums">
+                    {formatHiredOn(member.createdAt)}
                   </td>
                   <td className="px-4 py-3">
                     <span
