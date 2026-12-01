@@ -81,15 +81,6 @@ export type FloorSelection =
   | { kind: "table"; id: string }
   | { kind: "wall"; id: string };
 
-export interface Reservation {
-  id: string;
-  tableId: string;
-  guestName: string;
-  guestCount: number;
-  time: string;
-  notes?: string;
-}
-
 export {
   ALL_TABLE_STATUSES,
   TABLE_STATUS_LABELS,

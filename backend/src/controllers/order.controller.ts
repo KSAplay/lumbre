@@ -5,7 +5,6 @@ import {
   KITCHEN_ALERT_TYPES,
   Order,
   type KitchenAlertType,
-  type OrderStatus,
 } from "../models/Order.js";
 import { Notification } from "../models/Notification.js";
 import { Table } from "../models/Table.js";
@@ -43,43 +42,6 @@ function mapOrderItem(item: {
     price: item.price,
     quantity: item.quantity,
     done: Boolean(item.done),
-  };
-}
-
-function mapRound(doc: {
-  _id: mongoose.Types.ObjectId;
-  number: number;
-  tableId: string;
-  tableLabel: string;
-  tableNumber: number;
-  status: OrderStatus;
-  sentAt: Date;
-  note?: string | null;
-  alert?: KitchenAlertType | null;
-  completedAt?: Date | null;
-  items: {
-    _id: mongoose.Types.ObjectId;
-    dishCode: number;
-    name: string;
-    price: number;
-    quantity: number;
-    done?: boolean;
-  }[];
-}) {
-  return {
-    id: String(doc._id),
-    number: doc.number,
-    tableId: doc.tableId,
-    tableLabel: doc.tableLabel,
-    tableNumber: doc.tableNumber,
-    status: doc.status,
-    sentAt: doc.sentAt.toISOString(),
-    ...(doc.note ? { note: doc.note } : {}),
-    alert: doc.alert ?? null,
-    ...(doc.completedAt
-      ? { completedAt: doc.completedAt.toISOString() }
-      : {}),
-    items: doc.items.map(mapOrderItem),
   };
 }
 
@@ -681,5 +643,3 @@ export async function restoreRound(
 
   res.json({ ok: true, status: "en_cocina", message: "Comanda restaurada" });
 }
-
-export { mapRound };

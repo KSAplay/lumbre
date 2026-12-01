@@ -32,10 +32,7 @@ import { useToast } from "../../components/ui/useToast";
 import { clearStaffToken } from "../../config/api";
 import { useSocketRefresh } from "../../hooks/useSocketRefresh";
 import { WAITER_ACTION_NEXT_STATUS } from "../../constants/waiterTableActions";
-import {
-  getFloorPlan,
-  updateTableStatus,
-} from "../../services/tableService";
+import { getFloorPlan, updateTableStatus } from "../../services/tableService";
 import {
   confirmOrder,
   getPendingOrders,
@@ -43,10 +40,7 @@ import {
   markNotificationRead,
   rejectOrder,
 } from "../../services/waiterService";
-import {
-  connectStaff,
-  disconnectSocket,
-} from "../../services/socketClient";
+import { connectStaff, disconnectSocket } from "../../services/socketClient";
 import { SOCKET_EVENTS } from "../../services/socketEvents";
 import type { TableNodeData, TableStatus } from "../../types/table";
 import type {
@@ -85,9 +79,7 @@ export const WaiterView = () => {
   const [tab, setTab] = useState<WaiterTab>("orders");
   const [tables, setTables] = useState<TableNodeData[]>([]);
   const [orders, setOrders] = useState<PendingOrder[]>([]);
-  const [notifications, setNotifications] = useState<WaiterNotification[]>(
-    [],
-  );
+  const [notifications, setNotifications] = useState<WaiterNotification[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
   const [dataError, setDataError] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -398,7 +390,6 @@ export const WaiterView = () => {
           "Se cerrará tu turno de sala y volverás al inicio de sesión.",
         confirmLabel: "Finalizar",
       },
-      // TODO: cerrar el turno del camarero en el backend antes de volver al login
       onSelect: () => {
         clearStaffToken();
         navigate("/login");

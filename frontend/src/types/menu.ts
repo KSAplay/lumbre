@@ -6,11 +6,6 @@ export interface Category {
   label: string
 }
 
-export interface DishOption {
-  name: string
-  choices: string[]
-}
-
 export interface Dish {
   id: number
   name: string
@@ -19,5 +14,4 @@ export interface Dish {
   description: string
   imageUrl: string
   isAvailable: boolean
-  options?: DishOption[]
 }

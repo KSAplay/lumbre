@@ -1,20 +1,5 @@
 import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
 
-const dishOptionSchema = new Schema(
-  {
-    name: { type: String, required: true, trim: true },
-    choices: {
-      type: [String],
-      required: true,
-      validate: {
-        validator: (value: string[]) => value.length > 0,
-        message: "options.choices debe tener al menos una opción",
-      },
-    },
-  },
-  { _id: false },
-);
-
 /**
  * Plato/producto de la carta.
  */
@@ -32,7 +17,6 @@ const menuItemSchema = new Schema(
     description: { type: String, required: true, trim: true },
     imageUrl: { type: String, trim: true, default: "" },
     isAvailable: { type: Boolean, default: true },
-    options: { type: [dishOptionSchema], default: undefined },
   },
   { timestamps: true },
 );

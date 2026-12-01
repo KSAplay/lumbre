@@ -19,13 +19,6 @@ const MIME_EXT: Record<string, string> = {
   "image/webp": ".webp",
 };
 
-/**
- * Raíz de archivos públicos servidos en `/uploads`.
- */
-export function uploadsDir(): string {
-  return UPLOADS_DIR;
-}
-
 function ensureDir(dir: string): void {
   fs.mkdirSync(dir, { recursive: true });
 }

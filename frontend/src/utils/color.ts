@@ -49,20 +49,3 @@ export function darkenColor(hex: string, amount = 0.25): string {
   const t = Math.max(0, Math.min(1, amount));
   return toHex(rgb.r * (1 - t), rgb.g * (1 - t), rgb.b * (1 - t));
 }
-
-/**
- * Aclara un color hexadecimal.
- * @param hex - El color en formato hexadecimal
- * @param amount 0–1 (p. ej. 0.35 = 35% más claro hacia blanco)
- * @returns El color aclarado en formato hexadecimal
- */
-export function lightenColor(hex: string, amount = 0.35): string {
-  const rgb = parseHex(hex);
-  if (!rgb) return hex;
-  const t = Math.max(0, Math.min(1, amount));
-  return toHex(
-    rgb.r + (255 - rgb.r) * t,
-    rgb.g + (255 - rgb.g) * t,
-    rgb.b + (255 - rgb.b) * t,
-  );
-}

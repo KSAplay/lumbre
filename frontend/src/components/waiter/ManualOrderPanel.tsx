@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { mediaUrl } from "../../config/api";
 import { TABLE_STATUS_DOT } from "../../constants/tableStatus";
-import { formatTableLabel } from "../../utils/mockHydrate";
+import { formatTableLabel } from "../../utils/formatTableLabel";
 import { getMenu } from "../../services/orderService";
 import { sendManualOrder } from "../../services/waiterService";
 import { SOCKET_EVENTS } from "../../services/socketEvents";

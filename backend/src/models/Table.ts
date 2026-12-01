@@ -73,13 +73,6 @@ const tableSchema = new Schema(
     statusChangedAt: { type: Date, required: true, default: Date.now },
     reservation: { type: tableReservationSchema, default: undefined },
     currentSessionId: { type: String, trim: true, default: undefined },
-    qrToken: {
-      type: String,
-      trim: true,
-      unique: true,
-      sparse: true,
-      default: undefined,
-    },
     helpRequestedAt: { type: Date, default: undefined },
     billRequestedAt: { type: Date, default: undefined },
   },

@@ -26,7 +26,6 @@ type DishLean = {
   description: string;
   imageUrl?: string | null;
   isAvailable?: boolean;
-  options?: { name: string; choices: string[] }[];
 };
 
 function mapDish(item: DishLean) {
@@ -42,7 +41,6 @@ function mapDish(item: DishLean) {
     description: item.description,
     imageUrl: item.imageUrl ?? "",
     isAvailable: item.isAvailable !== false,
-    ...(item.options?.length ? { options: item.options } : {}),
   };
 }
 
