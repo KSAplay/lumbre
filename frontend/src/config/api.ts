@@ -1,12 +1,16 @@
 /**
  * Base de la API Express.
- * IP temporal para acceso en red local (`vite --host`); puerto del backend.
+ * El host es el de la página (localhost o la IP que muestra Vite con `--host`)
+ * y el puerto es el del backend.
  */
-const IP = "localhost"; /* temporal: cambia a tu IP de red si usas vite --host */
+const HOST =
+  typeof window !== "undefined" ? window.location.hostname : "localhost";
 const PORT = 3000;
 
-export const API_ORIGIN = `http://${IP}:${PORT}`;
+/** Origen de la API. */
+export const API_ORIGIN = `http://${HOST}:${PORT}`;
 
+/** Base de la API. */
 export const API_BASE = `${API_ORIGIN}/api`;
 
 /**
@@ -21,27 +25,43 @@ export function mediaUrl(path: string | null | undefined): string {
   return `${API_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
+/** Clave del token de staff en el localStorage. */
 const TOKEN_KEY = "lumbre_staff_token";
+/** Clave del perfil de staff en el localStorage. */
 const STAFF_PROFILE_KEY = "lumbre_staff_profile";
 
+/** Perfil de staff. */
 export type StaffSessionProfile = {
+  /** ID del empleado. */
   id: string;
+  /** Nombre del empleado. */
   name: string;
+  /** Rol del empleado. */
   role: string;
+  /** URL de la imagen del empleado. */
   imageUrl?: string;
 };
 
-/** Guarda el JWT de staff tras el login. */
+/**
+ * Guarda el JWT de staff tras el login.
+ * @param token - JWT de staff.
+ */
 export function setStaffToken(token: string): void {
   sessionStorage.setItem(TOKEN_KEY, token);
 }
 
-/** Guarda el perfil del empleado autenticado (nombre, rol, foto). */
+/**
+ * Guarda el perfil del empleado autenticado (nombre, rol, URL de la imagen).
+ * @param profile - Perfil del empleado autenticado.
+ */
 export function setStaffSession(profile: StaffSessionProfile): void {
   sessionStorage.setItem(STAFF_PROFILE_KEY, JSON.stringify(profile));
 }
 
-/** Lee el perfil de staff de la sesión, si existe. */
+/**
+ * Obtiene el perfil del empleado autenticado (nombre, rol, URL de la imagen).
+ * @returns Perfil del empleado autenticado o null si no hay sesión.
+ */
 export function getStaffSession(): StaffSessionProfile | null {
   const raw = sessionStorage.getItem(STAFF_PROFILE_KEY);
   if (!raw) return null;
@@ -52,13 +72,18 @@ export function getStaffSession(): StaffSessionProfile | null {
   }
 }
 
-/** Elimina el JWT y el perfil (bloqueo / cierre de sesión / fin de turno). */
+/**
+ * Elimina el JWT y el perfil (bloqueo / cierre de sesión / fin de turno).
+ */
 export function clearStaffToken(): void {
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(STAFF_PROFILE_KEY);
 }
 
-/** Lee el JWT actual, si existe. */
+/**
+ * Obtiene el JWT actual, si existe.
+ * @returns JWT actual o null si no hay sesión.
+ */
 export function getStaffToken(): string | null {
   return sessionStorage.getItem(TOKEN_KEY);
 }
@@ -79,9 +104,11 @@ export function apiHeaders(init?: HeadersInit): Headers {
 }
 
 /**
- * Fetch JSON contra la API.
- *
- * @throws Error si la respuesta no es ok.
+ * Realiza una petición HTTP a la API y devuelve el resultado en formato JSON.
+ * @param path - Ruta de la API.
+ * @param init - Opciones de la petición.
+ * @returns Respuesta de la API en formato JSON.
+ * @throws Error si la respuesta no es OK.
  */
 export async function apiRequest<T>(
   path: string,
@@ -98,7 +125,7 @@ export async function apiRequest<T>(
       const body = (await response.json()) as { message?: string };
       if (body.message) message = body.message;
     } catch {
-      /* ignore */
+      /* Ignora el error si no se puede parsear el cuerpo de la respuesta. */
     }
     throw new Error(message);
   }
@@ -107,9 +134,12 @@ export async function apiRequest<T>(
 }
 
 /**
- * Fetch multipart (FormData) contra la API.
+ * Realiza una petición HTTP a la API y devuelve el resultado en formato JSON.
  * No fija `Content-Type`: el navegador añade el boundary.
- *
+ * @param path - Ruta de la API.
+ * @param form - FormData a enviar.
+ * @param init - Opciones de la petición.
+ * @returns Respuesta de la API en formato JSON.
  * @throws Error si la respuesta no es ok.
  */
 export async function apiFormRequest<T>(
