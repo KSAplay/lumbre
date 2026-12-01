@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import { CategoryPill } from "./CategoryPill";
 
@@ -52,6 +53,8 @@ export const AdminSelect = ({
   const rootRef = useRef<HTMLDivElement>(null);
   /** Referencia al botón del componente. */
   const buttonRef = useRef<HTMLButtonElement>(null);
+  /** Menú en `document.body`, fuera del overflow del modal. */
+  const menuRef = useRef<HTMLDivElement>(null);
   /** Opción seleccionada. */
   const selected = options.find((option) => option.value === value) ?? null;
 
@@ -77,11 +80,10 @@ export const AdminSelect = ({
 
     /** Función para cerrar el menú desplegable al hacer clic fuera de él. */
     const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        const menu = document.getElementById("admin-select-menu");
-        if (menu?.contains(event.target as Node)) return;
-        setOpen(false);
-      }
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target)) return;
+      if (menuRef.current?.contains(target)) return;
+      setOpen(false);
     };
     /** Función para cerrar el menú desplegable al presionar la tecla Esc. */
     const onKeyDown = (event: KeyboardEvent) => {
@@ -130,10 +132,12 @@ export const AdminSelect = ({
         />
       </button>
 
-      {/** Menú desplegable. */}
-      {open && box && (
+      {/** Menú en el body: el modal recorta un `fixed` hijo por su transform. */}
+      {open &&
+        box &&
+        createPortal(
         <div
-          id="admin-select-menu"
+          ref={menuRef}
           role="listbox"
           aria-label={ariaLabel}
           style={{
@@ -142,7 +146,7 @@ export const AdminSelect = ({
             top: box.top,
             bottom: box.bottom,
           }}
-          className="fixed z-60 max-h-60 overflow-y-auto rounded-lg bg-canvas-white py-1 shadow-lg ring-1 ring-slate-50"
+          className="fixed z-[80] max-h-60 overflow-y-auto rounded-lg bg-canvas-white py-1 shadow-lg ring-1 ring-slate-50"
         >
           {/** Opciones disponibles para el selector. */}
           {options.map((option) => {
@@ -168,8 +172,9 @@ export const AdminSelect = ({
               </button>
             );
           })}
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </div>
   );
 };
