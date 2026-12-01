@@ -8,19 +8,24 @@ import { KitchenKDSView } from "./views/kitchen/KitchenKDSView";
 import { LoginView } from "./views/login/LoginView";
 import { NotFoundView } from "./views/NotFoundView";
 
+/** Aplicación principal */
 export default function App() {
   return (
     <ToastProvider>
       <BrowserRouter>
         <Routes>
+          {/* Rutas públicas */}
           <Route path="/" element={<LoginView />} />
           <Route path="/login" element={<LoginView />} />
           <Route path="/mesa/:tableId" element={<CustomerMenuView />} />
+
+          {/* Rutas de administración */}
           <Route path="/admin" element={<AdminDashboardView />} />
           <Route path="/camarero" element={<WaiterView />} />
           <Route path="/recepcion" element={<ReceptionDashboardView />} />
           <Route path="/cocina" element={<KitchenKDSView />} />
 
+          {/* Ruta de error 404 */}
           <Route path="*" element={<NotFoundView />} />
         </Routes>
       </BrowserRouter>
