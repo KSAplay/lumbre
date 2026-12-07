@@ -10,35 +10,53 @@ Aplicación web para la **gestión operativa y digitalización del flujo de coma
 
 ## Contenido
 
-- [Módulos](#módulos)
-- [Capturas de pantalla](#capturas-de-pantalla)
-- [Ciclo de la mesa y acceso a la carta](#ciclo-de-la-mesa-y-acceso-a-la-carta)
-- [Flujo operativo](#flujo-operativo)
-- [Stack](#stack)
-- [Arquitectura](#arquitectura)
-- [Requisitos previos](#requisitos-previos)
-- [Instalación](#instalación)
-- [Arranque en desarrollo](#arranque-en-desarrollo)
-- [QR de mesa](#qr-de-mesa)
-- [Estructura del monorepo](#estructura-del-monorepo)
-- [Scripts útiles](#scripts-útiles)
-- [API](#api)
-- [Solución de problemas](#solución-de-problemas)
-- [Notas](#notas)
-- [Licencia](#licencia)
+- [Lumbre](#lumbre)
+  - [Contenido](#contenido)
+  - [Módulos](#módulos)
+  - [Capturas de pantalla](#capturas-de-pantalla)
+    - [Acceso del personal](#acceso-del-personal)
+    - [Cliente (mesa)](#cliente-mesa)
+    - [Camarero](#camarero)
+    - [Recepción](#recepción)
+    - [Cocina (KDS)](#cocina-kds)
+    - [Backoffice](#backoffice)
+  - [Ciclo de la mesa y acceso a la carta](#ciclo-de-la-mesa-y-acceso-a-la-carta)
+  - [Flujo operativo](#flujo-operativo)
+  - [Stack](#stack)
+  - [Arquitectura](#arquitectura)
+    - [Salas](#salas)
+    - [Eventos en tiempo real](#eventos-en-tiempo-real)
+  - [Requisitos previos](#requisitos-previos)
+  - [Instalación](#instalación)
+    - [1. Clonar el repositorio](#1-clonar-el-repositorio)
+    - [2. Backend](#2-backend)
+    - [3. Datos de demostración (seed)](#3-datos-de-demostración-seed)
+    - [4. Frontend](#4-frontend)
+  - [Arranque en desarrollo](#arranque-en-desarrollo)
+    - [Acceso desde el móvil o desde otra máquina](#acceso-desde-el-móvil-o-desde-otra-máquina)
+  - [QR de mesa](#qr-de-mesa)
+  - [Estructura del monorepo](#estructura-del-monorepo)
+  - [Scripts útiles](#scripts-útiles)
+  - [API](#api)
+    - [Rutas públicas](#rutas-públicas)
+    - [Rutas del personal (JWT)](#rutas-del-personal-jwt)
+    - [Rutas del backoffice (JWT con rol `backoffice`)](#rutas-del-backoffice-jwt-con-rol-backoffice)
+  - [Solución de problemas](#solución-de-problemas)
+  - [Notas](#notas)
+  - [Licencia](#licencia)
 
 ---
 
 ## Módulos
 
-| Módulo | Ruta | Acceso | Descripción |
-|--------|------|--------|-------------|
-| **Login del personal** | `/` · `/login` | Público | Entrada con PIN de 4 dígitos; redirige según el rol |
-| **Cliente (mesa)** | `/mesa/:tableId` | QR de la mesa | Carta por rondas, carrito, historial de pedidos, aviso a sala y petición de cuenta |
-| **Camarero** | `/camarero` | PIN de camarero | Confirmación de rondas, estado de mesas, comanda manual y avisos |
-| **Recepción** | `/recepcion` | PIN de recepción | Plano de mesas por zonas, estados, edición del plano, QR de mesa y cierre de turno |
-| **Cocina (KDS)** | `/cocina` | PIN compartido de cocina | Tickets en tiempo real por rondas e ítems, incidencias y comandas terminadas |
-| **Backoffice** | `/admin` | PIN de administración | Resumen del día, carta, personal, historial de turnos y configuración |
+| Módulo                 | Ruta             | Acceso                   | Descripción                                                                        |
+| ---------------------- | ---------------- | ------------------------ | ---------------------------------------------------------------------------------- |
+| **Login del personal** | `/` · `/login`   | Público                  | Entrada con PIN de 4 dígitos; redirige según el rol                                |
+| **Cliente (mesa)**     | `/mesa/:tableId` | QR de la mesa            | Carta por rondas, carrito, historial de pedidos, aviso a sala y petición de cuenta |
+| **Camarero**           | `/camarero`      | PIN de camarero          | Confirmación de rondas, estado de mesas, comanda manual y avisos                   |
+| **Recepción**          | `/recepcion`     | PIN de recepción         | Plano de mesas por zonas, estados, edición del plano, QR de mesa y cierre de turno |
+| **Cocina (KDS)**       | `/cocina`        | PIN compartido de cocina | Tickets en tiempo real por rondas e ítems, incidencias y comandas terminadas       |
+| **Backoffice**         | `/admin`         | PIN de administración    | Resumen del día, carta, personal, historial de turnos y configuración              |
 
 ---
 
@@ -54,58 +72,48 @@ Las imágenes están en [`docs/screenshots`](docs/screenshots) y se generaron co
 
 El comensal escanea el QR y entra en la carta de su mesa. Si la mesa aún no está activa, ve el aviso de menú no disponible.
 
-<table>
-  <tr>
-    <td align="center"><img src="docs/screenshots/cliente-carta.png" width="220" alt="Carta del cliente"><br><sub>Carta por categorías</sub></td>
-    <td align="center"><img src="docs/screenshots/cliente-carrito.png" width="220" alt="Carrito del cliente"><br><sub>Carrito y envío de la ronda</sub></td>
-    <td align="center"><img src="docs/screenshots/cliente-pedidos.png" width="220" alt="Pedidos realizados"><br><sub>Pedidos realizados</sub></td>
-    <td align="center"><img src="docs/screenshots/cliente-no-disponible.png" width="220" alt="Menú no disponible"><br><sub>Mesa sin activar</sub></td>
-  </tr>
-</table>
+|                                                                               |                                                                                          |                                                                                |                                                                                    |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| ![Carta del cliente](docs/screenshots/cliente-carta.png) Carta por categorías | ![Carrito del cliente](docs/screenshots/cliente-carrito.png) Carrito y envío de la ronda | ![Pedidos realizados](docs/screenshots/cliente-pedidos.png) Pedidos realizados | ![Menú no disponible](docs/screenshots/cliente-no-disponible.png) Mesa sin activar |
 
 ### Camarero
 
-<table>
-  <tr>
-    <td align="center"><img src="docs/screenshots/camarero-pedidos.png" width="220" alt="Camarero: pedidos"><br><sub>Pedidos por confirmar</sub></td>
-    <td align="center"><img src="docs/screenshots/camarero-mesas.png" width="220" alt="Camarero: mesas"><br><sub>Mesas y estados</sub></td>
-    <td align="center"><img src="docs/screenshots/camarero-comanda.png" width="220" alt="Camarero: comanda manual"><br><sub>Comanda manual</sub></td>
-    <td align="center"><img src="docs/screenshots/camarero-avisos.png" width="220" alt="Camarero: avisos"><br><sub>Avisos de sala</sub></td>
-  </tr>
-</table>
+|                                                                                   |                                                                         |                                                                                   |                                                                          |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| ![Camarero: pedidos](docs/screenshots/camarero-pedidos.png) Pedidos por confirmar | ![Camarero: mesas](docs/screenshots/camarero-mesas.png) Mesas y estados | ![Camarero: comanda manual](docs/screenshots/camarero-comanda.png) Comanda manual | ![Camarero: avisos](docs/screenshots/camarero-avisos.png) Avisos de sala |
 
 ### Recepción
 
-| Plano interior | Plano de terraza |
-|:---:|:---:|
+|                     Plano interior                      |                      Plano de terraza                       |
+| :-----------------------------------------------------: | :---------------------------------------------------------: |
 | ![Plano interior](docs/screenshots/recepcion-plano.png) | ![Plano de terraza](docs/screenshots/recepcion-terraza.png) |
 
-| Detalle de mesa | Modo edición del plano |
-|:---:|:---:|
+|                     Detalle de mesa                     |                 Modo edición del plano                  |
+| :-----------------------------------------------------: | :-----------------------------------------------------: |
 | ![Detalle de mesa](docs/screenshots/recepcion-mesa.png) | ![Modo edición](docs/screenshots/recepcion-edicion.png) |
 
-| Confirmación del QR | Tarjeta QR en PDF |
-|:---:|:---:|
+|                             Confirmación del QR                             |                      Tarjeta QR en PDF                      |
+| :-------------------------------------------------------------------------: | :---------------------------------------------------------: |
 | ![Confirmar generación del QR](docs/screenshots/recepcion-qr-confirmar.png) | ![Tarjeta QR de la mesa](docs/screenshots/recepcion-qr.png) |
 
 ### Cocina (KDS)
 
-| En cocina | Terminadas |
-|:---:|:---:|
+|                         En cocina                         |                           Terminadas                           |
+| :-------------------------------------------------------: | :------------------------------------------------------------: |
 | ![Tablero de cocina](docs/screenshots/cocina-tablero.png) | ![Comandas terminadas](docs/screenshots/cocina-terminadas.png) |
 
 ### Backoffice
 
-| Resumen | Carta |
-|:---:|:---:|
+|                        Resumen                         |                          Carta                           |
+| :----------------------------------------------------: | :------------------------------------------------------: |
 | ![Resumen del día](docs/screenshots/admin-resumen.png) | ![Gestión de la carta](docs/screenshots/admin-carta.png) |
 
-| Personal | Historial de turnos |
-|:---:|:---:|
+|                           Personal                           |                     Historial de turnos                      |
+| :----------------------------------------------------------: | :----------------------------------------------------------: |
 | ![Gestión del personal](docs/screenshots/admin-personal.png) | ![Historial de turnos](docs/screenshots/admin-historial.png) |
 
-| Configuración |
-|:---:|
+|                               Configuración                                |
+| :------------------------------------------------------------------------: |
 | ![Configuración del restaurante](docs/screenshots/admin-configuracion.png) |
 
 ---
@@ -114,15 +122,15 @@ El comensal escanea el QR y entra en la carta de su mesa. Si la mesa aún no est
 
 Cada mesa tiene un estado operativo. **La carta del QR solo funciona mientras la mesa tiene una visita abierta**: el acceso se habilita al sentar a los comensales y se bloquea al cobrar. El mismo QR impreso sirve siempre.
 
-| Estado | Cómo se llega | Carta del QR |
-|--------|---------------|--------------|
-| `libre` | Estado inicial, «Mesa lista» o cancelar una reserva | Bloqueada |
-| `reservada` | Recepción reserva la mesa | Bloqueada |
-| `decidiendo` | Recepción sienta a los comensales o confirma la llegada | Activa |
-| `esperando` | El cliente envía una ronda o el camarero manda una comanda | Activa |
-| `servido` | El camarero marca la mesa como servida | Activa |
-| `cuenta` | El cliente o el personal piden la cuenta | Activa |
-| `limpiando` | Recepción marca la mesa como pagada | Bloqueada |
+| Estado       | Cómo se llega                                              | Carta del QR |
+| ------------ | ---------------------------------------------------------- | ------------ |
+| `libre`      | Estado inicial, «Mesa lista» o cancelar una reserva        | Bloqueada    |
+| `reservada`  | Recepción reserva la mesa                                  | Bloqueada    |
+| `decidiendo` | Recepción sienta a los comensales o confirma la llegada    | Activa       |
+| `esperando`  | El cliente envía una ronda o el camarero manda una comanda | Activa       |
+| `servido`    | El camarero marca la mesa como servida                     | Activa       |
+| `cuenta`     | El cliente o el personal piden la cuenta                   | Activa       |
+| `limpiando`  | Recepción marca la mesa como pagada                        | Bloqueada    |
 
 ```mermaid
 flowchart LR
@@ -157,15 +165,15 @@ El bloqueo se aplica en el servidor: las peticiones del cliente (ronda, ayuda y 
 
 ## Stack
 
-| Capa | Tecnología |
-|------|------------|
-| Frontend | React 19, Vite, TypeScript, Tailwind CSS v4, React Router 7, Lucide |
-| PDF, Excel y QR | jsPDF, jspdf-autotable, xlsx, qrcode |
-| Backend | Node.js 22 LTS, Express 5, TypeScript |
-| Tiempo real | Socket.io 4 |
-| Base de datos | MongoDB (Atlas o local) y Mongoose |
-| Autenticación | JWT con PIN hasheado (bcrypt) |
-| Subida de imágenes | Multer |
+| Capa               | Tecnología                                                          |
+| ------------------ | ------------------------------------------------------------------- |
+| Frontend           | React 19, Vite, TypeScript, Tailwind CSS v4, React Router 7, Lucide |
+| PDF, Excel y QR    | jsPDF, jspdf-autotable, xlsx, qrcode                                |
+| Backend            | Node.js 22 LTS, Express 5, TypeScript                               |
+| Tiempo real        | Socket.io 4                                                         |
+| Base de datos      | MongoDB (Atlas o local) y Mongoose                                  |
+| Autenticación      | JWT con PIN hasheado (bcrypt)                                       |
+| Subida de imágenes | Multer                                                              |
 
 ---
 
@@ -186,29 +194,29 @@ Cliente / Personal (React)
 
 ### Salas
 
-| Sala | Quién entra |
-|------|-------------|
-| `mesa:{tableId}` | Clientes de esa mesa |
-| `staff:recepcion` · `staff:camarero` · `staff:cocina` · `staff:backoffice` | Personal según su rol (JWT) |
-| `carta` | Quien muestra la carta: cliente, camarero y backoffice |
+| Sala                                                                       | Quién entra                                            |
+| -------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `mesa:{tableId}`                                                           | Clientes de esa mesa                                   |
+| `staff:recepcion` · `staff:camarero` · `staff:cocina` · `staff:backoffice` | Personal según su rol (JWT)                            |
+| `carta`                                                                    | Quien muestra la carta: cliente, camarero y backoffice |
 
 ### Eventos en tiempo real
 
-| Evento | Uso |
-|--------|-----|
-| `floor:updated` | Plano de mesas y muros actualizado |
-| `table:status` | Cambio de estado de una mesa. Lo reciben recepción, camarero y la propia mesa |
-| `tables:released` | Mesas en limpieza pasan a libres |
-| `order:new` | Nueva ronda desde el cliente |
-| `order:status` | Confirmación, rechazo, envío a cocina, servido o pagado |
-| `order:item:done` | Ítem marcado en el KDS |
-| `order:alert` | Incidencia de cocina |
-| `notification:new` · `notification:read` | Avisos de sala |
-| `menu:updated` | Cambios de carta en el backoffice |
-| `staff:updated` | Cambios en el personal |
-| `settings:updated` | Cambios en los ajustes del restaurante |
-| `shift:closed` | Cierre de turno |
-| `stats:updated` | Los datos del resumen del día han cambiado |
+| Evento                                   | Uso                                                                           |
+| ---------------------------------------- | ----------------------------------------------------------------------------- |
+| `floor:updated`                          | Plano de mesas y muros actualizado                                            |
+| `table:status`                           | Cambio de estado de una mesa. Lo reciben recepción, camarero y la propia mesa |
+| `tables:released`                        | Mesas en limpieza pasan a libres                                              |
+| `order:new`                              | Nueva ronda desde el cliente                                                  |
+| `order:status`                           | Confirmación, rechazo, envío a cocina, servido o pagado                       |
+| `order:item:done`                        | Ítem marcado en el KDS                                                        |
+| `order:alert`                            | Incidencia de cocina                                                          |
+| `notification:new` · `notification:read` | Avisos de sala                                                                |
+| `menu:updated`                           | Cambios de carta en el backoffice                                             |
+| `staff:updated`                          | Cambios en el personal                                                        |
+| `settings:updated`                       | Cambios en los ajustes del restaurante                                        |
+| `shift:closed`                           | Cierre de turno                                                               |
+| `stats:updated`                          | Los datos del resumen del día han cambiado                                    |
 
 El catálogo completo está en `backend/src/sockets/events.ts` y su copia del cliente en `frontend/src/services/socketEvents.ts`.
 
@@ -247,11 +255,11 @@ MONGODB_URI=mongodb+srv://USUARIO:CONTRASEÑA@cluster.xxxxx.mongodb.net/lumbre?r
 JWT_SECRET=una-cadena-larga-aleatoria-y-secreta
 ```
 
-| Variable | Obligatorio | Descripción |
-|----------|-------------|-------------|
-| `PORT` | No (por defecto `3000`) | Puerto HTTP del API y de Socket.io |
-| `MONGODB_URI` | Sí | URI de MongoDB, con el nombre de la base |
-| `JWT_SECRET` | Sí | Secreto para firmar los tokens del personal |
+| Variable      | Obligatorio             | Descripción                                 |
+| ------------- | ----------------------- | ------------------------------------------- |
+| `PORT`        | No (por defecto `3000`) | Puerto HTTP del API y de Socket.io          |
+| `MONGODB_URI` | Sí                      | URI de MongoDB, con el nombre de la base    |
+| `JWT_SECRET`  | Sí                      | Secreto para firmar los tokens del personal |
 
 ### 3. Datos de demostración (seed)
 
@@ -263,18 +271,18 @@ npm run seed
 npm run seed:apertura
 ```
 
-| Comando | Resultado |
-|---------|-----------|
-| `npm run seed` | Servicio a medias: mesas ocupadas, rondas, avisos y un turno cerrado |
+| Comando                 | Resultado                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------- |
+| `npm run seed`          | Servicio a medias: mesas ocupadas, rondas, avisos y un turno cerrado                              |
 | `npm run seed:apertura` | Restaurante a punto de abrir: carta, plano y empleados, con mesas libres y sin comandas ni avisos |
 
 **PINs de demostración** (tras el seed):
 
-| Rol | PIN |
-|-----|-----|
-| Recepción | `1111` |
-| Cocina | `2222` |
-| Camarero | `3333` |
+| Rol        | PIN    |
+| ---------- | ------ |
+| Recepción  | `1111` |
+| Cocina     | `2222` |
+| Camarero   | `3333` |
 | Backoffice | `9999` |
 
 ### 4. Frontend
@@ -311,10 +319,10 @@ Comprobaciones rápidas:
 
 Con la carga `npm run seed` puedes probar el flujo de mesa directamente:
 
-| URL | Qué verás |
-|-----|-----------|
+| URL       | Qué verás                           |
+| --------- | ----------------------------------- |
 | `/mesa/3` | Carta activa (mesa en `decidiendo`) |
-| `/mesa/6` | Menú no disponible (mesa `libre`) |
+| `/mesa/6` | Menú no disponible (mesa `libre`)   |
 
 ### Acceso desde el móvil o desde otra máquina
 
@@ -383,15 +391,15 @@ lumbre/
 
 ## Scripts útiles
 
-| Ubicación | Comando | Descripción |
-|-----------|---------|-------------|
-| `backend/` | `npm run dev` | API en modo watch (`tsx watch`) |
-| `backend/` | `npm run seed` | Reinicia la base con datos de demostración |
-| `backend/` | `npm run seed:apertura` | Reinicia la base con el restaurante a punto de abrir |
-| `frontend/` | `npm run dev` | Vite con HMR y `--host` |
-| `frontend/` | `npm run build` | Comprobación de tipos y build de producción |
-| `frontend/` | `npm run lint` | ESLint |
-| `frontend/` | `npm run preview` | Sirve el build localmente |
+| Ubicación   | Comando                 | Descripción                                          |
+| ----------- | ----------------------- | ---------------------------------------------------- |
+| `backend/`  | `npm run dev`           | API en modo watch (`tsx watch`)                      |
+| `backend/`  | `npm run seed`          | Reinicia la base con datos de demostración           |
+| `backend/`  | `npm run seed:apertura` | Reinicia la base con el restaurante a punto de abrir |
+| `frontend/` | `npm run dev`           | Vite con HMR y `--host`                              |
+| `frontend/` | `npm run build`         | Comprobación de tipos y build de producción          |
+| `frontend/` | `npm run lint`          | ESLint                                               |
+| `frontend/` | `npm run preview`       | Sirve el build localmente                            |
 
 ---
 
@@ -401,43 +409,43 @@ Prefijo base: `/api`. Las rutas protegidas esperan la cabecera `Authorization: B
 
 ### Rutas públicas
 
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| `GET` | `/health` | Estado del API y de MongoDB |
-| `POST` | `/auth/pin` | Login por PIN; devuelve el JWT y la ruta de destino |
-| `GET` | `/menu` | Carta: categorías y platos |
-| `GET` | `/plano` | Plano de sala: mesas y muros |
-| `GET` | `/rondas?tableNumber=` | Rondas de la visita actual de una mesa |
-| `GET` | `/mesas/:id/acceso` | Indica si la carta de la mesa está habilitada |
-| `POST` | `/mesas/:id/rondas` | El cliente envía una ronda (mesa abierta) |
-| `POST` | `/mesas/:id/ayuda` | El cliente avisa a sala (mesa abierta) |
-| `POST` | `/mesas/:id/cuenta` | El cliente pide la cuenta (mesa abierta) |
+| Método | Ruta                   | Descripción                                         |
+| ------ | ---------------------- | --------------------------------------------------- |
+| `GET`  | `/health`              | Estado del API y de MongoDB                         |
+| `POST` | `/auth/pin`            | Login por PIN; devuelve el JWT y la ruta de destino |
+| `GET`  | `/menu`                | Carta: categorías y platos                          |
+| `GET`  | `/plano`               | Plano de sala: mesas y muros                        |
+| `GET`  | `/rondas?tableNumber=` | Rondas de la visita actual de una mesa              |
+| `GET`  | `/mesas/:id/acceso`    | Indica si la carta de la mesa está habilitada       |
+| `POST` | `/mesas/:id/rondas`    | El cliente envía una ronda (mesa abierta)           |
+| `POST` | `/mesas/:id/ayuda`     | El cliente avisa a sala (mesa abierta)              |
+| `POST` | `/mesas/:id/cuenta`    | El cliente pide la cuenta (mesa abierta)            |
 
 ### Rutas del personal (JWT)
 
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| `PUT` | `/plano` | Guarda el plano completo |
-| `POST` | `/mesas/:id/estado` | Cambia el estado de una mesa |
-| `POST` | `/mesas/liberar-limpias` | Pasa a libres las mesas en limpieza |
-| `POST` | `/mesas/:id/rondas/manual` | Comanda manual del camarero, directa a cocina |
-| `GET` | `/rondas/pendientes` | Rondas por confirmar |
-| `POST` | `/rondas/:id/confirmar` · `/rechazar` | Confirma o rechaza una ronda |
-| `GET` | `/cocina/tickets` | Tickets en cocina y terminados |
-| `PATCH` | `/rondas/:id/items/:itemId` · `/rondas/:id/alert` | Marca un plato como hecho o avisa de una incidencia |
-| `POST` | `/rondas/:id/completar` · `/restaurar` | Termina una ronda o la devuelve a cocina |
-| `GET` · `PATCH` | `/avisos` · `/avisos/:id/leer` | Avisos de sala |
-| `POST` | `/turnos/cerrar` | Cierra el turno (rol recepción) |
+| Método          | Ruta                                              | Descripción                                         |
+| --------------- | ------------------------------------------------- | --------------------------------------------------- |
+| `PUT`           | `/plano`                                          | Guarda el plano completo                            |
+| `POST`          | `/mesas/:id/estado`                               | Cambia el estado de una mesa                        |
+| `POST`          | `/mesas/liberar-limpias`                          | Pasa a libres las mesas en limpieza                 |
+| `POST`          | `/mesas/:id/rondas/manual`                        | Comanda manual del camarero, directa a cocina       |
+| `GET`           | `/rondas/pendientes`                              | Rondas por confirmar                                |
+| `POST`          | `/rondas/:id/confirmar` · `/rechazar`             | Confirma o rechaza una ronda                        |
+| `GET`           | `/cocina/tickets`                                 | Tickets en cocina y terminados                      |
+| `PATCH`         | `/rondas/:id/items/:itemId` · `/rondas/:id/alert` | Marca un plato como hecho o avisa de una incidencia |
+| `POST`          | `/rondas/:id/completar` · `/restaurar`            | Termina una ronda o la devuelve a cocina            |
+| `GET` · `PATCH` | `/avisos` · `/avisos/:id/leer`                    | Avisos de sala                                      |
+| `POST`          | `/turnos/cerrar`                                  | Cierra el turno (rol recepción)                     |
 
 ### Rutas del backoffice (JWT con rol `backoffice`)
 
-| Grupo | Rutas |
-|-------|-------|
-| Resumen | `GET /admin/resumen` |
-| Carta | `GET`, `POST` y `PATCH /menu/categorias`; `POST` y `PATCH /menu/platos`; `POST /menu/platos/:code/imagen` |
-| Personal | `GET`, `POST` y `PATCH /staff`; `POST /staff/cocina/pin`; `POST /staff/:id/foto` |
-| Turnos | `GET /turnos` y `GET /turnos/:id` |
-| Ajustes | `GET` y `PATCH /settings` |
+| Grupo    | Rutas                                                                                                     |
+| -------- | --------------------------------------------------------------------------------------------------------- |
+| Resumen  | `GET /admin/resumen`                                                                                      |
+| Carta    | `GET`, `POST` y `PATCH /menu/categorias`; `POST` y `PATCH /menu/platos`; `POST /menu/platos/:code/imagen` |
+| Personal | `GET`, `POST` y `PATCH /staff`; `POST /staff/cocina/pin`; `POST /staff/:id/foto`                          |
+| Turnos   | `GET /turnos` y `GET /turnos/:id`                                                                         |
+| Ajustes  | `GET` y `PATCH /settings`                                                                                 |
 
 Las imágenes de platos y del personal se sirven como estáticos bajo `/uploads/...`.
 
@@ -445,15 +453,15 @@ Las imágenes de platos y del personal se sirven como estáticos bajo `/uploads/
 
 ## Solución de problemas
 
-| Síntoma | Causa probable y solución |
-|---------|---------------------------|
-| El backend no arranca y menciona `MONGODB_URI` o `JWT_SECRET` | Falta `backend/.env`. Cópialo desde `.env.example` y rellena las variables |
-| No conecta con MongoDB Atlas | Añade tu IP a la lista de acceso de red de Atlas y revisa usuario y contraseña de la URI |
-| El login dice «No hay conexión con el servidor» | El backend no está en marcha o el puerto 3000 está bloqueado. Revisa `http://localhost:3000/api/health` |
-| La carta funciona en el PC pero no en el móvil | Abre la web con la IP de red del PC (no con `localhost`) y permite los puertos 3000 y 5173 en el firewall |
-| El QR abre `localhost` en el móvil | La tarjeta se generó desde una página abierta con `localhost`. Genera de nuevo el QR abriendo Recepción con la IP de red o el dominio |
-| La carta muestra «El menú aún no está disponible» | La mesa está `libre`, `reservada` o `limpiando`. Recepción debe sentar a los comensales |
-| Los datos de demostración no coinciden con los de las capturas | Ejecuta `npm run seed` en `backend/` (borra las colecciones) |
+| Síntoma                                                        | Causa probable y solución                                                                                                             |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| El backend no arranca y menciona `MONGODB_URI` o `JWT_SECRET`  | Falta `backend/.env`. Cópialo desde `.env.example` y rellena las variables                                                            |
+| No conecta con MongoDB Atlas                                   | Añade tu IP a la lista de acceso de red de Atlas y revisa usuario y contraseña de la URI                                              |
+| El login dice «No hay conexión con el servidor»                | El backend no está en marcha o el puerto 3000 está bloqueado. Revisa `http://localhost:3000/api/health`                               |
+| La carta funciona en el PC pero no en el móvil                 | Abre la web con la IP de red del PC (no con `localhost`) y permite los puertos 3000 y 5173 en el firewall                             |
+| El QR abre `localhost` en el móvil                             | La tarjeta se generó desde una página abierta con `localhost`. Genera de nuevo el QR abriendo Recepción con la IP de red o el dominio |
+| La carta muestra «El menú aún no está disponible»              | La mesa está `libre`, `reservada` o `limpiando`. Recepción debe sentar a los comensales                                               |
+| Los datos de demostración no coinciden con los de las capturas | Ejecuta `npm run seed` en `backend/` (borra las colecciones)                                                                          |
 
 ---
 
