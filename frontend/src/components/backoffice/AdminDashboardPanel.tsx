@@ -1,35 +1,46 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Banknote,
+  ChartNoAxesCombined,
   ChefHat,
   CookingPot,
   LayoutDashboard,
   Receipt,
   UsersRound,
+  UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
 import { LoadErrorState } from "../ui/LoadErrorState";
+import { mediaUrl } from "../../config/api";
 import { getDaySummary } from "../../services/adminStatsService";
 import { SOCKET_EVENTS } from "../../services/socketEvents";
 import { useSocketRefresh } from "../../hooks/useSocketRefresh";
-import type { DaySummary } from "../../types/admin";
+import type { DaySummary, SoldProduct } from "../../types/admin";
 import { formatEuro } from "../../utils/money";
+import { AdminSalesEvolution } from "./AdminSalesEvolution";
+import { AdminSelect } from "./AdminSelect";
+import { CategoryPill } from "./CategoryPill";
 
-type Card = {
+/** Productos que se muestran en "Ventas del día": dos columnas de tres. */
+const SALES_LIST_SIZE = 6;
+const ALL_CATEGORIES = "all";
+
+type KpiCardProps = {
   label: string;
   value: string;
-  hint?: string;
+  hint?: string | undefined;
   icon: LucideIcon;
   accent: string;
 };
 
 /**
- * Panel de resumen del día: recaudación, ticket medio y ocupación en vivo.
+ * Panel de resumen: recaudación y estado en vivo, producto estrella, ventas
+ * del día por categoría y evolución histórica.
  */
 export const AdminDashboardPanel = () => {
   const [summary, setSummary] = useState<DaySummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [category, setCategory] = useState(ALL_CATEGORIES);
 
   useEffect(() => {
     let cancelled = false;
@@ -63,18 +74,27 @@ export const AdminDashboardPanel = () => {
     void refreshSummary();
   });
 
-  if (loading) {
-    return (
-      <div className="grid animate-pulse grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div
-            key={i}
-            className="h-32 rounded-lg bg-canvas-white shadow-sm ring-1 ring-slate-50"
-          />
-        ))}
-      </div>
-    );
-  }
+  const visibleProducts = useMemo(() => {
+    const products = summary?.topProducts ?? [];
+    const filtered =
+      category === ALL_CATEGORIES
+        ? products
+        : products.filter((product) => product.categorySlug === category);
+    return filtered.slice(0, SALES_LIST_SIZE);
+  }, [summary, category]);
+
+  const categoryOptions = useMemo(
+    () => [
+      { value: ALL_CATEGORIES, label: "Todas las categorías" },
+      ...(summary?.categories ?? []).map((item) => ({
+        value: item.slug,
+        label: item.name,
+      })),
+    ],
+    [summary],
+  );
+
+  if (loading) return <DashboardSkeleton />;
 
   if (error || !summary) {
     return (
@@ -85,37 +105,14 @@ export const AdminDashboardPanel = () => {
     );
   }
 
-  const products = summary.topProducts ?? [];
-  const maxQuantity = products.reduce(
+  const listRevenue = visibleProducts.reduce((sum, p) => sum + p.revenue, 0);
+  const maxQuantity = visibleProducts.reduce(
     (max, product) => Math.max(max, product.quantity),
     0,
   );
 
-  const pulse: Card[] = [
-    {
-      label: "Plato más vendido",
-      value: summary.topDish
-        ? `${summary.topDish.quantity}× ${summary.topDish.name}`
-        : "Sin ventas aún",
-      icon: ChefHat,
-      accent: "text-latte-500 bg-latte-100",
-    },
-    {
-      label: "Mesas ocupadas ahora",
-      value: String(summary.occupiedTables),
-      icon: UsersRound,
-      accent: "text-status-pendiente bg-toast-blue-soft",
-    },
-    {
-      label: "Tickets en cocina",
-      value: String(summary.kitchenTickets),
-      icon: CookingPot,
-      accent: "text-status-urgente bg-toast-red-soft",
-    },
-  ];
-
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-1 flex-col gap-4">
       <header>
         <h1 className="text-xl font-bold text-text-main">Resumen del día</h1>
         <p className="mt-1 text-sm text-text-muted">
@@ -123,100 +120,287 @@ export const AdminDashboardPanel = () => {
         </p>
       </header>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
-        <article className="flex items-center gap-4 rounded-lg bg-canvas-white p-5 shadow-sm ring-1 ring-slate-50 lg:col-span-2">
-          <span className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-terracotta-100 text-terracotta-400">
-            <Banknote className="size-7" strokeWidth={2.2} />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold tracking-wide text-text-muted uppercase">
-              Total recaudado hoy
-            </p>
-            <p className="mt-1 text-3xl font-black text-terracotta-400 tabular-nums">
-              {formatEuro(summary.totalRevenue)}
-            </p>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 xl:flex-1 xl:grid-rows-[auto_1fr]">
+        <TopDishCard summary={summary} />
+
+        <div className="grid grid-cols-2 gap-4 lg:col-span-7 xl:col-span-5 xl:col-start-1 xl:row-start-1 xl:grid-rows-[auto_1fr_1fr]">
+          <article className="relative col-span-2 flex items-center gap-4 overflow-hidden rounded-lg bg-terracotta-100/70 p-5 ring-1 ring-terracotta-200/70">
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-canvas-white text-terracotta-400 shadow-sm">
+              <ChartNoAxesCombined className="size-7" strokeWidth={2.2} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold tracking-wide text-terracotta-500 uppercase">
+                Total recaudado hoy
+              </p>
+              <p className="mt-0.5 text-4xl font-black text-terracotta-400 tabular-nums">
+                {formatEuro(summary.totalRevenue)}
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-terracotta-500/80">
+                {summary.tablesPaid} mesas cobradas · {summary.totalUnits}{" "}
+                unidades vendidas
+              </p>
+            </div>
+            <ChartNoAxesCombined
+              aria-hidden
+              className="pointer-events-none absolute -right-4 -bottom-6 size-36 text-terracotta-200/50"
+              strokeWidth={1.5}
+            />
+          </article>
+
+          <KpiCard
+            label="Ticket medio"
+            value={formatEuro(summary.averageTicket)}
+            icon={Receipt}
+            accent="text-cacao-300 bg-cacao-100"
+          />
+          <KpiCard
+            label="Mesas cobradas"
+            value={String(summary.tablesPaid)}
+            hint={
+              summary.guestsServed > 0
+                ? `${summary.guestsServed} comensales`
+                : undefined
+            }
+            icon={UsersRound}
+            accent="text-toast-green bg-toast-green-soft"
+          />
+          <KpiCard
+            label="Mesas ocupadas ahora"
+            value={String(summary.occupiedTables)}
+            icon={UsersRound}
+            accent="text-status-pendiente bg-toast-blue-soft"
+          />
+          <KpiCard
+            label="Tickets en cocina"
+            value={String(summary.kitchenTickets)}
+            icon={CookingPot}
+            accent="text-status-urgente bg-toast-red-soft"
+          />
+        </div>
+
+        <section className="rounded-lg bg-canvas-white p-5 shadow-sm ring-1 ring-slate-50 lg:col-span-12 xl:col-span-7 xl:col-start-6 xl:row-start-1">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-latte-100 text-latte-500">
+                <UtensilsCrossed className="size-5" strokeWidth={2.2} />
+              </span>
+              <div>
+                <h2 className="text-base font-bold text-text-main">
+                  Ventas del día
+                </h2>
+                <p className="flex items-center gap-1.5 text-sm text-text-muted">
+                  <ChartNoAxesCombined
+                    className="size-4 text-terracotta-300"
+                    strokeWidth={2.2}
+                  />
+                  Total{" "}
+                  <span className="font-bold text-text-main tabular-nums">
+                    {formatEuro(listRevenue)}
+                  </span>{" "}
+                  en estos {visibleProducts.length} productos
+                </p>
+              </div>
+            </div>
+
+            <AdminSelect
+              value={category}
+              onChange={setCategory}
+              options={categoryOptions}
+              active={category !== ALL_CATEGORIES}
+              ariaLabel="Filtrar ventas por categoría"
+              className="w-56"
+            />
           </div>
-        </article>
-        <MetricCard
-          label="Ticket medio"
-          value={formatEuro(summary.averageTicket)}
-          icon={Receipt}
-          accent="text-cacao-300 bg-cacao-100"
-        />
-        <MetricCard
-          label="Mesas cobradas"
-          value={String(summary.tablesPaid)}
-          hint={
-            summary.guestsServed > 0
-              ? `${summary.guestsServed} comensales`
-              : undefined
-          }
-          icon={UsersRound}
-          accent="text-toast-green bg-toast-green-soft"
-        />
-      </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {pulse.map((card) => (
-          <MetricCard key={card.label} {...card} />
-        ))}
-      </div>
+          {visibleProducts.length === 0 ? (
+            <p className="py-8 text-center text-sm text-text-muted">
+              {category === ALL_CATEGORIES
+                ? "Sin ventas aún"
+                : "Sin ventas de esta categoría hoy"}
+            </p>
+          ) : (
+            <ul className="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-3">
+              {visibleProducts.map((product, index) => (
+                <SalesRow
+                  key={product.name}
+                  rank={index + 1}
+                  product={product}
+                  width={
+                    maxQuantity > 0
+                      ? Math.max(8, (product.quantity / maxQuantity) * 100)
+                      : 0
+                  }
+                />
+              ))}
+            </ul>
+          )}
+        </section>
 
-      <section className="rounded-lg bg-canvas-white p-5 shadow-sm ring-1 ring-slate-50">
-        <h2 className="text-sm font-bold text-text-main">Ventas del día</h2>
-        <p className="mt-1 text-sm text-text-muted">
-          Los cinco productos con más unidades cobradas hoy.
-        </p>
-        {products.length === 0 ? (
-          <p className="py-10 text-center text-sm text-text-muted">
-            Sin ventas aún
-          </p>
-        ) : (
-          <ul className="mt-5 flex flex-col gap-3">
-            {products.map((product) => {
-              const width =
-                maxQuantity > 0
-                  ? Math.max(8, (product.quantity / maxQuantity) * 100)
-                  : 0;
-              return (
-                <li key={product.name} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3">
-                  <span className="truncate text-sm font-semibold text-text-main">
-                    {product.name}
-                  </span>
-                  <span className="h-3 overflow-hidden rounded-full bg-canvas-muted">
-                    <span
-                      className="block h-full rounded-full bg-terracotta-300"
-                      style={{ width: `${width}%` }}
-                    />
-                  </span>
-                  <span className="w-10 text-right text-sm font-bold text-text-main tabular-nums">
-                    {product.quantity}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+        <AdminSalesEvolution className="lg:col-span-12 xl:col-span-7 xl:col-start-6 xl:row-start-2" />
+      </div>
     </div>
   );
 };
 
-const MetricCard = ({ label, value, hint, icon: Icon, accent }: Card) => (
-  <article className="flex items-start gap-3 rounded-lg bg-canvas-white p-5 shadow-sm ring-1 ring-slate-50">
+/** Imagen de plato con icono de reserva si falta o no carga. */
+const DishImage = ({ src, className }: { src: string; className: string }) => {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const url = mediaUrl(src);
+
+  if (!url || failedSrc === url) {
+    return (
+      <span
+        className={`flex items-center justify-center bg-canvas-muted text-text-muted ${className}`}
+      >
+        <UtensilsCrossed className="size-1/3" strokeWidth={1.75} />
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={url}
+      alt=""
+      className={`object-cover ${className}`}
+      onError={() => setFailedSrc(url)}
+    />
+  );
+};
+
+const TopDishCard = ({ summary }: { summary: DaySummary }) => {
+  const dish = summary.topDish;
+
+  return (
+    <article className="flex flex-col overflow-hidden rounded-lg bg-canvas-white shadow-sm ring-1 ring-slate-50 lg:col-span-5 xl:col-start-1 xl:row-start-2">
+      <div className="relative min-h-44 flex-1">
+        {dish ? (
+          <DishImage
+            src={dish.imageUrl}
+            className="absolute inset-0 size-full"
+          />
+        ) : (
+          <span className="absolute inset-0 flex items-center justify-center bg-canvas-muted text-text-muted">
+            <ChefHat className="size-12" strokeWidth={1.5} />
+          </span>
+        )}
+        <span className="absolute top-3 left-3 flex items-center gap-1.5 rounded-full bg-canvas-white/95 px-3 py-1 text-xs font-bold text-latte-500 shadow-sm">
+          <ChefHat className="size-4" strokeWidth={2.4} />
+          Plato más vendido
+        </span>
+      </div>
+
+      <div className="p-4">
+        {dish ? (
+          <>
+            {dish.categorySlug && (
+              <CategoryPill
+                slug={dish.categorySlug}
+                label={dish.categoryName}
+              />
+            )}
+            <h2 className="mt-1.5 line-clamp-2 text-lg leading-snug font-bold text-text-main">
+              {dish.name}
+            </h2>
+            <ul className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
+              <li className="rounded-full bg-latte-100 px-2.5 py-1 text-latte-500 tabular-nums">
+                {dish.quantity} uds
+              </li>
+              <li className="rounded-full bg-terracotta-100 px-2.5 py-1 text-terracotta-400 tabular-nums">
+                {formatEuro(dish.revenue)}
+              </li>
+              <li className="rounded-full bg-canvas-muted px-2.5 py-1 text-text-muted tabular-nums">
+                {dish.revenueShare}% de las ventas
+              </li>
+            </ul>
+          </>
+        ) : (
+          <>
+            <h2 className="text-lg font-bold text-text-main">Sin ventas aún</h2>
+            <p className="mt-1 text-sm text-text-muted">
+              El plato estrella aparecerá con el primer cobro del día.
+            </p>
+          </>
+        )}
+      </div>
+    </article>
+  );
+};
+
+const KpiCard = ({ label, value, hint, icon: Icon, accent }: KpiCardProps) => (
+  <article className="flex items-center gap-3 rounded-lg bg-canvas-white p-4 shadow-sm ring-1 ring-slate-50">
     <span
       className={`flex size-11 shrink-0 items-center justify-center rounded-lg ${accent}`}
     >
       <Icon className="size-5" strokeWidth={2.2} />
     </span>
     <div className="min-w-0">
-      <p className="text-[11px] font-semibold tracking-wide text-text-muted uppercase">
+      <p className="text-[11px] leading-tight font-semibold tracking-wide text-text-muted uppercase">
         {label}
       </p>
-      <p className="mt-1 truncate text-xl font-bold text-text-main tabular-nums">
+      <p className="truncate text-2xl font-bold text-text-main tabular-nums">
         {value}
       </p>
-      {hint && <p className="mt-0.5 text-xs text-text-muted">{hint}</p>}
+      {hint && <p className="truncate text-xs text-text-muted">{hint}</p>}
     </div>
   </article>
+);
+
+type SalesRowProps = {
+  rank: number;
+  product: SoldProduct;
+  /** Largo de la barra, de 0 a 100. */
+  width: number;
+};
+
+const SalesRow = ({ rank, product, width }: SalesRowProps) => (
+  <li className="flex items-center gap-2.5 rounded-lg bg-canvas-muted/70 p-2">
+    <span className="w-4 shrink-0 text-center text-sm font-black text-text-muted tabular-nums">
+      {rank}
+    </span>
+    <DishImage src={product.imageUrl} className="size-10 shrink-0 rounded-lg" />
+    <div className="min-w-0 flex-1">
+      <div className="flex items-baseline justify-between gap-2">
+        <span
+          title={product.name}
+          className="truncate text-sm font-semibold text-text-main"
+        >
+          {product.name}
+        </span>
+        <span className="shrink-0 text-sm font-bold text-text-main tabular-nums">
+          {formatEuro(product.revenue)}
+        </span>
+      </div>
+      <div className="mt-1.5 flex items-center gap-2.5">
+        <span className="h-2 flex-1 overflow-hidden rounded-full bg-canvas-white">
+          <span
+            className="block h-full rounded-full bg-terracotta-300"
+            style={{ width: `${width}%` }}
+          />
+        </span>
+        <span className="w-14 shrink-0 text-right text-xs font-semibold text-text-muted tabular-nums">
+          {product.quantity} uds
+        </span>
+      </div>
+    </div>
+  </li>
+);
+
+const DashboardSkeleton = () => (
+  <div className="flex flex-1 animate-pulse flex-col gap-4" role="status">
+    <div className="h-12 w-64 rounded-lg bg-canvas-white/70" />
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 xl:flex-1 xl:grid-rows-[auto_1fr]">
+      <div className="h-72 rounded-lg bg-canvas-white shadow-sm ring-1 ring-slate-50 lg:col-span-5 xl:col-start-1 xl:row-start-2 xl:h-auto" />
+      <div className="grid grid-cols-2 gap-4 lg:col-span-7 xl:col-span-5 xl:col-start-1 xl:row-start-1">
+        <div className="col-span-2 h-28 rounded-lg bg-canvas-white shadow-sm ring-1 ring-slate-50" />
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div
+            key={i}
+            className="h-24 rounded-lg bg-canvas-white shadow-sm ring-1 ring-slate-50"
+          />
+        ))}
+      </div>
+      <div className="h-56 rounded-lg bg-canvas-white shadow-sm ring-1 ring-slate-50 lg:col-span-12 xl:col-span-7 xl:col-start-6 xl:row-start-1" />
+      <div className="min-h-96 rounded-lg bg-canvas-white shadow-sm ring-1 ring-slate-50 lg:col-span-12 xl:col-span-7 xl:col-start-6 xl:row-start-2" />
+    </div>
+  </div>
 );

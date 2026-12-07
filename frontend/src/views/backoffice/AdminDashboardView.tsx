@@ -43,6 +43,7 @@ export const AdminDashboardView = () => {
 
   return (
     <StaffShell
+      fixedHeight
       headerCenter={
         <>
           <LiveDateTime
@@ -77,7 +78,11 @@ export const AdminDashboardView = () => {
       <div className="hidden min-h-0 flex-1 md:flex">
         <AdminSidebar active={section} onChange={setSection} />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-          <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col p-5 lg:p-6">
+          <div
+            className={`mx-auto flex w-full flex-1 flex-col p-5 lg:p-6 ${
+              section === "dashboard" ? "max-w-7xl" : "min-h-0 max-w-6xl"
+            }`}
+          >
             {section === "dashboard" && <AdminDashboardPanel />}
             {section === "menu" && <AdminMenuPanel onFeedback={onFeedback} />}
             {section === "staff" && <AdminStaffPanel onFeedback={onFeedback} />}
