@@ -13,6 +13,11 @@ type StaffShellProps = {
    * todo se encierra en una tarjeta tipo tablet como la carta del cliente.
    */
   framed?: boolean;
+  /**
+   * Fija la altura del contenedor a la de la pantalla (sin tarjeta tipo tablet)
+   * para que el contenido haga scroll interno con la cabecera siempre visible.
+   */
+  fixedHeight?: boolean;
 };
 
 /** Marco común: franja terracota arriba + panel canvas con bordes superiores redondeados. */
@@ -21,13 +26,14 @@ export const StaffShell = ({
   headerCenter,
   headerRight,
   framed = false,
+  fixedHeight = false,
 }: StaffShellProps) => {
   const content = (
     <>
-      <header className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-5 pt-5 pb-3 text-white md:px-8 md:pt-6 md:pb-4">
-        <div className="flex items-center gap-2.5 justify-self-start">
-          <LumbreLogo className="size-8 text-white md:size-9" />
-          <span className="text-xl font-black tracking-tight md:text-2xl">
+      <header className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-4 pb-2.5 text-white md:gap-3 md:px-8 md:pt-6 md:pb-4">
+        <div className="flex items-center gap-1.5 justify-self-start md:gap-2.5">
+          <LumbreLogo className="size-6 text-white md:size-9" />
+          <span className="text-base font-black tracking-tight md:text-2xl">
             LUMBRE
           </span>
         </div>
@@ -62,7 +68,11 @@ export const StaffShell = ({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-terracotta-300 font-sans text-text-main">
+    <div
+      className={`flex flex-col bg-terracotta-300 font-sans text-text-main ${
+        fixedHeight ? "h-dvh" : "min-h-dvh"
+      }`}
+    >
       {content}
     </div>
   );

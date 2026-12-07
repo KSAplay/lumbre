@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { User } from "lucide-react";
 import { getStaffSession, mediaUrl } from "../../config/api";
+import { STAFF_ROLE_TITLES } from "../../constants/staffRoles";
+import type { StaffRole } from "../../services/authService";
 import { ConfirmModal } from "./ConfirmModal";
 
 export type UserMenuItem = {
@@ -37,6 +39,10 @@ export const UserMenu = ({ items }: UserMenuProps) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const profile = getStaffSession();
   const imageUrl = profile?.imageUrl;
+  const roleTitle =
+    profile && profile.role in STAFF_ROLE_TITLES
+      ? STAFF_ROLE_TITLES[profile.role as StaffRole]
+      : null;
   const showPhoto = Boolean(imageUrl) && failedImage !== imageUrl;
 
   useEffect(() => {
@@ -78,9 +84,16 @@ export const UserMenu = ({ items }: UserMenuProps) => {
   return (
     <div ref={rootRef} className="relative flex items-center gap-2.5">
       {profile?.name ? (
-        <span className="max-w-36 truncate text-sm font-semibold text-white md:max-w-52 md:text-base">
-          {profile.name}
-        </span>
+        <div className="hidden min-w-0 flex-col items-end leading-tight md:flex">
+          <span className="max-w-52 truncate text-base font-semibold text-white">
+            {profile.name}
+          </span>
+          {roleTitle ? (
+            <span className="text-xs font-normal text-white/80">
+              {roleTitle}
+            </span>
+          ) : null}
+        </div>
       ) : null}
       <button
         type="button"
