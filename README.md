@@ -4,18 +4,154 @@ Aplicación web para la **gestión operativa y digitalización del flujo de coma
 
 > **Lumbre no es un POS tradicional:** no gestiona cobros por pasarela de pago, ni facturación fiscal, ni stock avanzado. Su foco es la comunicación ágil entre sala y cocina.
 
+![Plano de sala en Recepción](docs/screenshots/recepcion-plano.png)
+
+---
+
+## Contenido
+
+- [Módulos](#módulos)
+- [Capturas de pantalla](#capturas-de-pantalla)
+- [Ciclo de la mesa y acceso a la carta](#ciclo-de-la-mesa-y-acceso-a-la-carta)
+- [Flujo operativo](#flujo-operativo)
+- [Stack](#stack)
+- [Arquitectura](#arquitectura)
+- [Requisitos previos](#requisitos-previos)
+- [Instalación](#instalación)
+- [Arranque en desarrollo](#arranque-en-desarrollo)
+- [QR de mesa](#qr-de-mesa)
+- [Estructura del monorepo](#estructura-del-monorepo)
+- [Scripts útiles](#scripts-útiles)
+- [API](#api)
+- [Solución de problemas](#solución-de-problemas)
+- [Notas](#notas)
+- [Licencia](#licencia)
+
 ---
 
 ## Módulos
 
-| Módulo | Ruta | Descripción |
-|--------|------|-------------|
-| **Login staff** | `/` · `/login` | Acceso del personal mediante PIN |
-| **Cliente (mesa)** | `/mesa/:tableId` | Carta por rondas, pedidos, ayuda y solicitud de cuenta tras escanear el QR |
-| **Camarero** | `/camarero` | Avisos de sala, confirmación de rondas y comanda manual |
-| **Recepción** | `/recepcion` | Plano de mesas, estados operativos y gestión del floor plan |
-| **Cocina (KDS)** | `/cocina` | Tickets en tiempo real por rondas e ítems |
-| **Backoffice** | `/admin` | Carta/productos, zonas/mesas y generación de códigos QR |
+| Módulo | Ruta | Acceso | Descripción |
+|--------|------|--------|-------------|
+| **Login del personal** | `/` · `/login` | Público | Entrada con PIN de 4 dígitos; redirige según el rol |
+| **Cliente (mesa)** | `/mesa/:tableId` | QR de la mesa | Carta por rondas, carrito, historial de pedidos, aviso a sala y petición de cuenta |
+| **Camarero** | `/camarero` | PIN de camarero | Confirmación de rondas, estado de mesas, comanda manual y avisos |
+| **Recepción** | `/recepcion` | PIN de recepción | Plano de mesas por zonas, estados, edición del plano, QR de mesa y cierre de turno |
+| **Cocina (KDS)** | `/cocina` | PIN compartido de cocina | Tickets en tiempo real por rondas e ítems, incidencias y comandas terminadas |
+| **Backoffice** | `/admin` | PIN de administración | Resumen del día, carta, personal, historial de turnos y configuración |
+
+---
+
+## Capturas de pantalla
+
+Las imágenes están en [`docs/screenshots`](docs/screenshots) y se generaron con los datos de demostración (`npm run seed`).
+
+### Acceso del personal
+
+![Login con PIN](docs/screenshots/login.png)
+
+### Cliente (mesa)
+
+El comensal escanea el QR y entra en la carta de su mesa. Si la mesa aún no está activa, ve el aviso de menú no disponible.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/cliente-carta.png" width="220" alt="Carta del cliente"><br><sub>Carta por categorías</sub></td>
+    <td align="center"><img src="docs/screenshots/cliente-carrito.png" width="220" alt="Carrito del cliente"><br><sub>Carrito y envío de la ronda</sub></td>
+    <td align="center"><img src="docs/screenshots/cliente-pedidos.png" width="220" alt="Pedidos realizados"><br><sub>Pedidos realizados</sub></td>
+    <td align="center"><img src="docs/screenshots/cliente-no-disponible.png" width="220" alt="Menú no disponible"><br><sub>Mesa sin activar</sub></td>
+  </tr>
+</table>
+
+### Camarero
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/camarero-pedidos.png" width="220" alt="Camarero: pedidos"><br><sub>Pedidos por confirmar</sub></td>
+    <td align="center"><img src="docs/screenshots/camarero-mesas.png" width="220" alt="Camarero: mesas"><br><sub>Mesas y estados</sub></td>
+    <td align="center"><img src="docs/screenshots/camarero-comanda.png" width="220" alt="Camarero: comanda manual"><br><sub>Comanda manual</sub></td>
+    <td align="center"><img src="docs/screenshots/camarero-avisos.png" width="220" alt="Camarero: avisos"><br><sub>Avisos de sala</sub></td>
+  </tr>
+</table>
+
+### Recepción
+
+| Plano interior | Plano de terraza |
+|:---:|:---:|
+| ![Plano interior](docs/screenshots/recepcion-plano.png) | ![Plano de terraza](docs/screenshots/recepcion-terraza.png) |
+
+| Detalle de mesa | Modo edición del plano |
+|:---:|:---:|
+| ![Detalle de mesa](docs/screenshots/recepcion-mesa.png) | ![Modo edición](docs/screenshots/recepcion-edicion.png) |
+
+| Confirmación del QR | Tarjeta QR en PDF |
+|:---:|:---:|
+| ![Confirmar generación del QR](docs/screenshots/recepcion-qr-confirmar.png) | ![Tarjeta QR de la mesa](docs/screenshots/recepcion-qr.png) |
+
+### Cocina (KDS)
+
+| En cocina | Terminadas |
+|:---:|:---:|
+| ![Tablero de cocina](docs/screenshots/cocina-tablero.png) | ![Comandas terminadas](docs/screenshots/cocina-terminadas.png) |
+
+### Backoffice
+
+| Resumen | Carta |
+|:---:|:---:|
+| ![Resumen del día](docs/screenshots/admin-resumen.png) | ![Gestión de la carta](docs/screenshots/admin-carta.png) |
+
+| Personal | Historial de turnos |
+|:---:|:---:|
+| ![Gestión del personal](docs/screenshots/admin-personal.png) | ![Historial de turnos](docs/screenshots/admin-historial.png) |
+
+| Configuración |
+|:---:|
+| ![Configuración del restaurante](docs/screenshots/admin-configuracion.png) |
+
+---
+
+## Ciclo de la mesa y acceso a la carta
+
+Cada mesa tiene un estado operativo. **La carta del QR solo funciona mientras la mesa tiene una visita abierta**: el acceso se habilita al sentar a los comensales y se bloquea al cobrar. El mismo QR impreso sirve siempre.
+
+| Estado | Cómo se llega | Carta del QR |
+|--------|---------------|--------------|
+| `libre` | Estado inicial, «Mesa lista» o cancelar una reserva | Bloqueada |
+| `reservada` | Recepción reserva la mesa | Bloqueada |
+| `decidiendo` | Recepción sienta a los comensales o confirma la llegada | Activa |
+| `esperando` | El cliente envía una ronda o el camarero manda una comanda | Activa |
+| `servido` | El camarero marca la mesa como servida | Activa |
+| `cuenta` | El cliente o el personal piden la cuenta | Activa |
+| `limpiando` | Recepción marca la mesa como pagada | Bloqueada |
+
+```mermaid
+flowchart LR
+  libre --> decidiendo
+  libre --> reservada
+  reservada --> decidiendo
+  reservada --> libre
+  decidiendo --> esperando
+  esperando --> servido
+  esperando --> cuenta
+  servido --> cuenta
+  cuenta --> limpiando
+  limpiando --> libre
+```
+
+El bloqueo se aplica en el servidor: las peticiones del cliente (ronda, ayuda y cuenta) devuelven `403` si la mesa no está abierta. La pantalla del cliente se actualiza al instante cuando cambia el estado.
+
+---
+
+## Flujo operativo
+
+1. Recepción configura zonas y mesas en el plano y genera la tarjeta QR de cada mesa.
+2. Recepción sienta a los comensales: la mesa pasa a `decidiendo` y su carta se activa.
+3. El comensal escanea el QR, abre `/mesa/:tableId` y envía una ronda. Llega aviso al camarero (`order:new` y notificación).
+4. El camarero confirma la ronda y esta llega al KDS (`order:status`). También puede rechazarla o ajustar cantidades.
+5. Cocina marca los ítems y completa la ronda. Sala recibe el aviso `plato_listo`.
+6. El cliente puede pedir ayuda o la cuenta. Recepción y camarero ven el plano en vivo.
+7. Recepción marca la mesa como pagada: la mesa pasa a `limpiando` y su carta se bloquea.
+8. Al terminar el servicio, recepción finaliza el turno. El cierre guarda recaudación y productos, y queda en el historial del backoffice con exportación a PDF y Excel.
 
 ---
 
@@ -24,43 +160,57 @@ Aplicación web para la **gestión operativa y digitalización del flujo de coma
 | Capa | Tecnología |
 |------|------------|
 | Frontend | React 19, Vite, TypeScript, Tailwind CSS v4, React Router 7, Lucide |
+| PDF, Excel y QR | jsPDF, jspdf-autotable, xlsx, qrcode |
 | Backend | Node.js 22 LTS, Express 5, TypeScript |
 | Tiempo real | Socket.io 4 |
-| Base de datos | MongoDB (Atlas o local) + Mongoose |
-| Auth staff | JWT + PIN hasheado (bcrypt) |
+| Base de datos | MongoDB (Atlas o local) y Mongoose |
+| Autenticación | JWT con PIN hasheado (bcrypt) |
+| Subida de imágenes | Multer |
 
 ---
 
-## Arquitectura (visión general)
+## Arquitectura
 
 ```
-Cliente / Staff (React)
+Cliente / Personal (React)
         │  REST  /api/*
         │  WS    Socket.io
         ▼
-   Express + HTTP server
+   Express + servidor HTTP
         │
-        ├── REST: persiste mutaciones (MongoDB)
-        └── Socket.io: notifica a rooms (mesa / rol staff)
+        ├── REST: persiste las mutaciones (MongoDB)
+        └── Socket.io: avisa a las salas (mesa / rol del personal)
 ```
 
-**Regla de diseño:** toda mutación se persiste por HTTP. Socket.io solo propaga el cambio para que el resto de pantallas se actualicen sin recargar.
+**Regla de diseño:** toda mutación se persiste por HTTP. Socket.io solo propaga el cambio para que el resto de pantallas vuelvan a pedir sus datos, sin recargar.
 
-### Eventos en tiempo real (resumen)
+### Salas
+
+| Sala | Quién entra |
+|------|-------------|
+| `mesa:{tableId}` | Clientes de esa mesa |
+| `staff:recepcion` · `staff:camarero` · `staff:cocina` · `staff:backoffice` | Personal según su rol (JWT) |
+| `carta` | Quien muestra la carta: cliente, camarero y backoffice |
+
+### Eventos en tiempo real
 
 | Evento | Uso |
 |--------|-----|
-| `floor:updated` | Plano de mesas/muros actualizado |
-| `table:status` | Cambio de estado de una mesa |
+| `floor:updated` | Plano de mesas y muros actualizado |
+| `table:status` | Cambio de estado de una mesa. Lo reciben recepción, camarero y la propia mesa |
 | `tables:released` | Mesas en limpieza pasan a libres |
-| `order:new` | Nueva ronda desde cliente |
-| `order:status` | Confirmación, rechazo, envío a cocina, servido… |
-| `order:item:done` | Ítem marcado en KDS |
+| `order:new` | Nueva ronda desde el cliente |
+| `order:status` | Confirmación, rechazo, envío a cocina, servido o pagado |
+| `order:item:done` | Ítem marcado en el KDS |
 | `order:alert` | Incidencia de cocina |
-| `notification:new` / `notification:read` | Avisos de sala |
-| `menu:updated` | Cambios de carta en backoffice |
+| `notification:new` · `notification:read` | Avisos de sala |
+| `menu:updated` | Cambios de carta en el backoffice |
+| `staff:updated` | Cambios en el personal |
+| `settings:updated` | Cambios en los ajustes del restaurante |
+| `shift:closed` | Cierre de turno |
+| `stats:updated` | Los datos del resumen del día han cambiado |
 
-Salas típicas: `mesa:{tableId}`, `staff:recepcion`, `staff:camarero`, `staff:cocina`, `staff:backoffice`.
+El catálogo completo está en `backend/src/sockets/events.ts` y su copia del cliente en `frontend/src/services/socketEvents.ts`.
 
 ---
 
@@ -68,7 +218,7 @@ Salas típicas: `mesa:{tableId}`, `staff:recepcion`, `staff:camarero`, `staff:co
 
 - **Node.js 22 LTS** (recomendado) y npm
 - Una base **MongoDB** (Atlas o instancia local)
-- Dos terminales (backend + frontend)
+- Dos terminales (backend y frontend)
 
 ---
 
@@ -77,7 +227,7 @@ Salas típicas: `mesa:{tableId}`, `staff:recepcion`, `staff:camarero`, `staff:co
 ### 1. Clonar el repositorio
 
 ```bash
-git clone <url-del-repositorio>
+git clone https://github.com/KSAplay/lumbre.git
 cd lumbre
 ```
 
@@ -99,13 +249,13 @@ JWT_SECRET=una-cadena-larga-aleatoria-y-secreta
 
 | Variable | Obligatorio | Descripción |
 |----------|-------------|-------------|
-| `PORT` | No (default `3000`) | Puerto HTTP del API y de Socket.io |
-| `MONGODB_URI` | Sí | URI de MongoDB (incluye el nombre de la base) |
-| `JWT_SECRET` | Sí | Secreto para firmar tokens del personal |
+| `PORT` | No (por defecto `3000`) | Puerto HTTP del API y de Socket.io |
+| `MONGODB_URI` | Sí | URI de MongoDB, con el nombre de la base |
+| `JWT_SECRET` | Sí | Secreto para firmar los tokens del personal |
 
 ### 3. Datos de demostración (seed)
 
-Hay dos cargas de demostración. Ambas vacían las colecciones:
+Hay dos cargas de demostración. **Ambas vacían las colecciones** antes de insertar los datos.
 
 ```bash
 # desde backend/
@@ -113,9 +263,12 @@ npm run seed
 npm run seed:apertura
 ```
 
-`npm run seed` deja el servicio a medias (mesas ocupadas, rondas y avisos). `npm run seed:apertura` deja el restaurante a punto de abrir: carta, plano y empleados, mesas libres y sin comandas ni avisos.
+| Comando | Resultado |
+|---------|-----------|
+| `npm run seed` | Servicio a medias: mesas ocupadas, rondas, avisos y un turno cerrado |
+| `npm run seed:apertura` | Restaurante a punto de abrir: carta, plano y empleados, con mesas libres y sin comandas ni avisos |
 
-**PINs de demo** (tras el seed):
+**PINs de demostración** (tras el seed):
 
 | Rol | PIN |
 |-----|-----|
@@ -131,9 +284,7 @@ cd ../frontend
 npm install
 ```
 
-Configura la IP/host del backend en `frontend/src/config/api.ts` (constante `IP` / origen de la API) para que coincida con la máquina donde corre Express. Por defecto el frontend usa el puerto **3000**.
-
-> Con `npm run dev` el frontend arranca con `vite --host`, accesible desde otros dispositivos de la red local (útil para probar el flujo de mesa en el móvil).
+No hace falta configurar la dirección del backend: el frontend usa el mismo host desde el que se abre la página y el puerto **3000**. Si el backend corre en otra máquina o en otro puerto, ajusta `frontend/src/config/api.ts`.
 
 ---
 
@@ -142,30 +293,52 @@ Configura la IP/host del backend en `frontend/src/config/api.ts` (constante `IP`
 Abre **dos terminales**:
 
 ```bash
-# Terminal 1 — API + Socket.io
+# Terminal 1: API y Socket.io
 cd backend
 npm run dev
 ```
 
 ```bash
-# Terminal 2 — UI
+# Terminal 2: interfaz
 cd frontend
 npm run dev
 ```
 
 Comprobaciones rápidas:
 
-- Health del API: [http://localhost:3000/api/health](http://localhost:3000/api/health)
+- Salud del API: [http://localhost:3000/api/health](http://localhost:3000/api/health)
 - Frontend: la URL que imprime Vite (normalmente `http://localhost:5173`)
 
-### Acceso desde el móvil / otra máquina
+Con la carga `npm run seed` puedes probar el flujo de mesa directamente:
 
-1. Backend y frontend en marcha en el PC del restaurante/desarrollo.
-2. Misma Wi‑Fi en el dispositivo.
-3. Abre la URL de Vite con la IP LAN del PC (p. ej. `http://192.168.x.x:5173`).
-4. Asegúrate de que `frontend/src/config/api.ts` apunta a esa misma IP en el puerto del backend.
+| URL | Qué verás |
+|-----|-----------|
+| `/mesa/3` | Carta activa (mesa en `decidiendo`) |
+| `/mesa/6` | Menú no disponible (mesa `libre`) |
 
-El cliente de mesa entra por `/mesa/:tableId` (el QR generado en backoffice apunta a esa ruta).
+### Acceso desde el móvil o desde otra máquina
+
+`npm run dev` arranca Vite con `--host`, así que la interfaz es accesible desde la red local.
+
+1. Pon backend y frontend en marcha en el PC del restaurante o de desarrollo.
+2. Conecta el dispositivo a la misma Wi-Fi.
+3. Abre la URL de Vite con la IP de red del PC (por ejemplo `http://192.168.x.x:5173`).
+
+El cliente entra por `/mesa/:tableId` y el frontend calcula la dirección del backend a partir de esa misma IP.
+
+---
+
+## QR de mesa
+
+Recepción genera la tarjeta QR de cada mesa desde el plano:
+
+1. Selecciona una mesa en `/recepcion` (fuera del modo edición).
+2. Pulsa **Generar QR** y confirma.
+3. Se abre un modal con el PDF de la tarjeta, listo para imprimir o descargar (`lumbre-qr-mesa-NN.pdf`).
+
+La tarjeta lleva el logo de Lumbre, el QR en el centro y el número de la mesa. El QR apunta a `{origen de la página}/mesa/{número}`.
+
+> **Importante:** el QR contiene el host desde el que abres Recepción. Para imprimir tarjetas válidas, abre Recepción con la dirección real del servidor (la IP de red en desarrollo o el dominio en producción), nunca con `localhost`; de lo contrario el móvil del cliente no podrá abrirlo.
 
 ---
 
@@ -173,27 +346,35 @@ El cliente de mesa entra por `/mesa/:tableId` (el QR generado en backoffice apun
 
 ```
 lumbre/
-├── backend/                 # API Express + Socket.io + Mongoose
+├── backend/                 # API Express, Socket.io y Mongoose
 │   ├── src/
-│   │   ├── config/          # env, conexión MongoDB
-│   │   ├── controllers/
-│   │   ├── middleware/      # auth JWT, uploads
-│   │   ├── models/
-│   │   ├── routes/
-│   │   ├── sockets/         # registro IO + catálogo de eventos
-│   │   ├── scripts/         # seed
-│   │   └── data/            # mock de demo
-│   ├── uploads/             # imágenes de platos (estáticas)
+│   │   ├── config/          # variables de entorno y conexión a MongoDB
+│   │   ├── controllers/     # lógica de cada recurso
+│   │   ├── data/            # datos de demostración
+│   │   ├── middleware/      # JWT, roles y subida de archivos
+│   │   ├── models/          # esquemas de Mongoose
+│   │   ├── routes/          # rutas bajo /api
+│   │   ├── scripts/         # seeds
+│   │   ├── sockets/         # registro de Socket.io y catálogo de eventos
+│   │   ├── types/
+│   │   └── utils/
+│   ├── uploads/             # imágenes de platos y de personal (estáticas)
 │   ├── .env.example
 │   └── package.json
-├── frontend/                # React + Vite + Tailwind
+├── frontend/                # React, Vite y Tailwind
+│   ├── public/              # logo (favicon.svg)
 │   ├── src/
-│   │   ├── components/
-│   │   ├── views/
-│   │   ├── services/
-│   │   ├── config/          # origen API
-│   │   └── ...
+│   │   ├── components/      # UI compartida y por módulo
+│   │   ├── config/          # origen del API y sesión del personal
+│   │   ├── constants/
+│   │   ├── hooks/
+│   │   ├── services/        # llamadas HTTP y cliente Socket.io
+│   │   ├── types/
+│   │   ├── utils/           # formato, color, exportación a PDF/Excel y tarjeta QR
+│   │   └── views/           # una vista por módulo
 │   └── package.json
+├── docs/
+│   └── screenshots/         # capturas usadas en este README
 ├── .gitignore
 └── README.md
 ```
@@ -205,45 +386,81 @@ lumbre/
 | Ubicación | Comando | Descripción |
 |-----------|---------|-------------|
 | `backend/` | `npm run dev` | API en modo watch (`tsx watch`) |
-| `backend/` | `npm run seed` | Reinicia la BBDD con datos de demo |
+| `backend/` | `npm run seed` | Reinicia la base con datos de demostración |
+| `backend/` | `npm run seed:apertura` | Reinicia la base con el restaurante a punto de abrir |
 | `frontend/` | `npm run dev` | Vite con HMR y `--host` |
-| `frontend/` | `npm run build` | Build de producción |
+| `frontend/` | `npm run build` | Comprobación de tipos y build de producción |
+| `frontend/` | `npm run lint` | ESLint |
 | `frontend/` | `npm run preview` | Sirve el build localmente |
 
 ---
 
-## API (orientación)
+## API
 
-Prefijo base: `/api`
+Prefijo base: `/api`. Las rutas protegidas esperan la cabecera `Authorization: Bearer <JWT>`, que se obtiene con el login por PIN.
 
-| Grupo | Ejemplos |
-|-------|----------|
-| Salud | `GET /api/health` |
-| Auth | Login staff por PIN → JWT |
-| Menú | Carta y categorías |
-| Mesas | Plano, estados, liberación de mesas en limpieza |
-| Pedidos | Rondas cliente/manual, confirmación, KDS, incidencias |
-| Avisos | Ayuda, cuenta, notificaciones de sala |
+### Rutas públicas
 
-Las imágenes de platos se sirven como estáticos bajo `/uploads/...`.
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| `GET` | `/health` | Estado del API y de MongoDB |
+| `POST` | `/auth/pin` | Login por PIN; devuelve el JWT y la ruta de destino |
+| `GET` | `/menu` | Carta: categorías y platos |
+| `GET` | `/plano` | Plano de sala: mesas y muros |
+| `GET` | `/rondas?tableNumber=` | Rondas de la visita actual de una mesa |
+| `GET` | `/mesas/:id/acceso` | Indica si la carta de la mesa está habilitada |
+| `POST` | `/mesas/:id/rondas` | El cliente envía una ronda (mesa abierta) |
+| `POST` | `/mesas/:id/ayuda` | El cliente avisa a sala (mesa abierta) |
+| `POST` | `/mesas/:id/cuenta` | El cliente pide la cuenta (mesa abierta) |
+
+### Rutas del personal (JWT)
+
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| `PUT` | `/plano` | Guarda el plano completo |
+| `POST` | `/mesas/:id/estado` | Cambia el estado de una mesa |
+| `POST` | `/mesas/liberar-limpias` | Pasa a libres las mesas en limpieza |
+| `POST` | `/mesas/:id/rondas/manual` | Comanda manual del camarero, directa a cocina |
+| `GET` | `/rondas/pendientes` | Rondas por confirmar |
+| `POST` | `/rondas/:id/confirmar` · `/rechazar` | Confirma o rechaza una ronda |
+| `GET` | `/cocina/tickets` | Tickets en cocina y terminados |
+| `PATCH` | `/rondas/:id/items/:itemId` · `/rondas/:id/alert` | Marca un plato como hecho o avisa de una incidencia |
+| `POST` | `/rondas/:id/completar` · `/restaurar` | Termina una ronda o la devuelve a cocina |
+| `GET` · `PATCH` | `/avisos` · `/avisos/:id/leer` | Avisos de sala |
+| `POST` | `/turnos/cerrar` | Cierra el turno (rol recepción) |
+
+### Rutas del backoffice (JWT con rol `backoffice`)
+
+| Grupo | Rutas |
+|-------|-------|
+| Resumen | `GET /admin/resumen` |
+| Carta | `GET`, `POST` y `PATCH /menu/categorias`; `POST` y `PATCH /menu/platos`; `POST /menu/platos/:code/imagen` |
+| Personal | `GET`, `POST` y `PATCH /staff`; `POST /staff/cocina/pin`; `POST /staff/:id/foto` |
+| Turnos | `GET /turnos` y `GET /turnos/:id` |
+| Ajustes | `GET` y `PATCH /settings` |
+
+Las imágenes de platos y del personal se sirven como estáticos bajo `/uploads/...`.
 
 ---
 
-## Flujo operativo típico
+## Solución de problemas
 
-1. Recepción / backoffice configura zonas, mesas y QRs.
-2. El comensal escanea el QR → abre la carta en `/mesa/:tableId`.
-3. Envía una ronda → aviso al camarero (`order:new` + notificación).
-4. El camarero confirma → la ronda llega al KDS (`order:status`).
-5. Cocina marca ítems / completa la ronda → aviso `plato_listo` en sala.
-6. El cliente puede pedir ayuda o la cuenta; recepción y camarero ven el estado del plano en vivo.
+| Síntoma | Causa probable y solución |
+|---------|---------------------------|
+| El backend no arranca y menciona `MONGODB_URI` o `JWT_SECRET` | Falta `backend/.env`. Cópialo desde `.env.example` y rellena las variables |
+| No conecta con MongoDB Atlas | Añade tu IP a la lista de acceso de red de Atlas y revisa usuario y contraseña de la URI |
+| El login dice «No hay conexión con el servidor» | El backend no está en marcha o el puerto 3000 está bloqueado. Revisa `http://localhost:3000/api/health` |
+| La carta funciona en el PC pero no en el móvil | Abre la web con la IP de red del PC (no con `localhost`) y permite los puertos 3000 y 5173 en el firewall |
+| El QR abre `localhost` en el móvil | La tarjeta se generó desde una página abierta con `localhost`. Genera de nuevo el QR abriendo Recepción con la IP de red o el dominio |
+| La carta muestra «El menú aún no está disponible» | La mesa está `libre`, `reservada` o `limpiando`. Recepción debe sentar a los comensales |
+| Los datos de demostración no coinciden con los de las capturas | Ejecuta `npm run seed` en `backend/` (borra las colecciones) |
 
 ---
 
 ## Notas
 
-- No subas `backend/.env` al repositorio (ya está en `.gitignore`). Usa siempre `.env.example` como plantilla.
-- El seed es **destructivo**: borra notificaciones, pedidos, mesas, zonas, carta y staff antes de volver a cargar el mock.
+- No subas `backend/.env` al repositorio (ya está en `.gitignore`). Usa `.env.example` como plantilla.
+- Los seeds son **destructivos**: borran notificaciones, pedidos, mesas, zonas, carta, personal y turnos antes de volver a cargar los datos de demostración.
 - Este proyecto forma parte del **Proyecto Final de DAW** (IES Fernando Wirtz).
 
 ---
