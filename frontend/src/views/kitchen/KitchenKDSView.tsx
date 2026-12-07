@@ -262,20 +262,28 @@ export const KitchenKDSView = () => {
 
   return (
     <StaffShell
+      fixedHeight
       headerCenter={
-        <LiveDateTime
-          layout="stacked"
-          showSeconds
-          className="items-center gap-0.5 text-center text-[11px] font-medium text-white/85 md:text-sm [&>span:last-child]:text-2xl [&>span:last-child]:font-bold [&>span:last-child]:tracking-wide [&>span:last-child]:text-white md:[&>span:last-child]:text-3xl"
-        />
+        <>
+          <LiveDateTime
+            layout="time"
+            showSeconds={false}
+            className="text-base font-bold tracking-wide text-white tabular-nums md:hidden"
+          />
+          <LiveDateTime
+            layout="stacked"
+            showSeconds
+            className="hidden items-center gap-0.5 text-center text-[11px] font-medium text-white/85 md:flex md:text-sm [&>span:last-child]:text-2xl [&>span:last-child]:font-bold [&>span:last-child]:tracking-wide [&>span:last-child]:text-white md:[&>span:last-child]:text-3xl"
+          />
+        </>
       }
       headerRight={<UserMenu items={userMenuItems} />}
     >
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 px-5 pt-5 md:px-6 lg:px-8">
-          <div aria-hidden />
+        <div className="flex shrink-0 flex-col gap-3 px-4 pt-4 md:grid md:grid-cols-[1fr_auto_1fr] md:items-center md:gap-4 md:px-6 md:pt-5 lg:px-8">
+          <div aria-hidden className="hidden md:block" />
           <div
-            className="relative grid grid-cols-2 rounded-lg bg-canvas-dim/40 p-1"
+            className="relative grid grid-cols-2 rounded-lg bg-canvas-dim/40 p-1 md:w-auto"
             role="tablist"
             aria-label="Comandas"
           >
@@ -296,7 +304,7 @@ export const KitchenKDSView = () => {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setTab(item.id)}
-                  className={`relative z-10 flex min-w-44 cursor-pointer items-center justify-center gap-2 rounded-md px-6 py-3 text-base font-semibold transition-colors duration-200 ${
+                  className={`relative z-10 flex min-w-0 cursor-pointer items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold md:min-w-44 md:px-6 md:py-3 md:text-base transition-colors duration-200 ${
                     active
                       ? "text-text-main"
                       : "text-text-muted hover:text-text-main"
@@ -327,7 +335,7 @@ export const KitchenKDSView = () => {
           </div>
 
           <ul
-            className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 justify-self-end text-sm font-semibold text-text-muted"
+            className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-semibold text-text-muted md:justify-end md:justify-self-end md:gap-x-4 md:text-sm"
             aria-label="Leyenda de tiempos"
           >
             <li className="flex items-center gap-1.5">

@@ -4,6 +4,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import type { KitchenTicket } from "../../types/kitchen";
 
 type KitchenTicketBoardProps = {
@@ -57,7 +58,7 @@ const computeColumns = (width: number) => {
   return Math.max(1, Math.floor((width + COL_GAP_PX) / (minColPx + COL_GAP_PX)));
 };
 
-export const KitchenTicketBoard = ({
+const KitchenTicketGrid = ({
   tickets,
   renderTicket,
   emptyState,
@@ -228,5 +229,48 @@ export const KitchenTicketBoard = ({
         </nav>
       ) : null}
     </div>
+  );
+};
+
+/** Lista vertical con scroll para pantallas pequeñas: un ticket por fila, sin paginar. */
+const KitchenTicketList = ({
+  tickets,
+  renderTicket,
+  emptyState,
+}: KitchenTicketBoardProps) => {
+  if (tickets.length === 0) {
+    return (
+      <div className="flex min-h-0 flex-1 items-center justify-center px-6 pb-12">
+        {emptyState}
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-11 pb-6">
+      <ul className="flex flex-col gap-11">
+        {tickets.map((ticket, index) => (
+          <li key={ticket.id}>
+            {renderTicket(
+              ticket,
+              Math.min(index, MAX_STAGGER_STEPS) * STAGGER_MS,
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+/**
+ * Tablero de comandas del KDS: rejilla paginada en pantallas medianas y
+ * grandes, lista vertical con scroll en móvil.
+ */
+export const KitchenTicketBoard = (props: KitchenTicketBoardProps) => {
+  const isDesktop = useMediaQuery("(min-width: 768px)");
+  return isDesktop ? (
+    <KitchenTicketGrid {...props} />
+  ) : (
+    <KitchenTicketList {...props} />
   );
 };
