@@ -187,7 +187,14 @@ const TableTop = ({
 );
 
 /** Esqueleto del plano de sala con la distribución típica de cada zona. */
-export const ReceptionFloorSkeleton = ({ zone }: { zone: ZoneId }) => {
+export const ReceptionFloorSkeleton = ({
+  zone,
+  scale = 1,
+}: {
+  zone: ZoneId;
+  /** Escala de mesas y sillas, igual que la del plano real. */
+  scale?: number;
+}) => {
   const { tables, walls } = LAYOUTS[zone];
   const pad = (CHAIR_GAP + CHAIR_DEPTH) * 2 + 12;
 
@@ -223,7 +230,8 @@ export const ReceptionFloorSkeleton = ({ zone }: { zone: ZoneId }) => {
               top: `${table.y}%`,
               width: width + pad,
               height: height + pad,
-              transform: "translate(-50%, -50%)",
+              translate: "-50% -50%",
+              scale,
             }}
           >
             {table.kind === "circle" ? (

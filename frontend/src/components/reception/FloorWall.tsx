@@ -26,6 +26,8 @@ type FloorWallProps = {
   onSelect: (id: string) => void;
   onChange: (id: string, next: Partial<FloorWallData>) => void;
   mapRef: RefObject<HTMLDivElement | null>;
+  /** Escala del plano; ajusta la rejilla de snap al tamaño del mapa. */
+  scale?: number;
 };
 
 const MIN_PCT = 3;
@@ -150,7 +152,9 @@ export const FloorWall = ({
   onSelect,
   onChange,
   mapRef,
+  scale = 1,
 }: FloorWallProps) => {
+  const snapPx = EDIT_SNAP_PX * scale;
   const shape: WallShape = wall.shape === "circle" ? "circle" : "rectangle";
   const corners = wall.corners ?? DEFAULT_CORNERS;
   const rotation: WallRotation = wall.rotation ?? 0;
@@ -199,8 +203,8 @@ export const FloorWall = ({
     const onMove = (ev: globalThis.PointerEvent) => {
       const dx = ((ev.clientX - startX) / rect.width) * 100;
       const dy = ((ev.clientY - startY) / rect.height) * 100;
-      let x = snapPct(orig.x + dx, rect.width, EDIT_SNAP_PX);
-      let y = snapPct(orig.y + dy, rect.height, EDIT_SNAP_PX);
+      let x = snapPct(orig.x + dx, rect.width, snapPx);
+      let y = snapPct(orig.y + dy, rect.height, snapPx);
       x = clamp(x, 1, 99 - orig.width);
       y = clamp(y, 1, 99 - orig.height);
       onChange(wall.id, { x, y });
@@ -248,7 +252,7 @@ export const FloorWall = ({
                   ? (dx - dy) / 2
                   : (-dx + dy) / 2;
 
-          let size = snapPct(orig.width + signed, rect.width, EDIT_SNAP_PX);
+          let size = snapPct(orig.width + signed, rect.width, snapPx);
           size = clamp(size, MIN_PCT, 40);
           const cx = orig.x + orig.width / 2;
           const cy = orig.y + orig.height / 2;
@@ -262,27 +266,27 @@ export const FloorWall = ({
         let { x, y, width, height } = orig;
 
         if (handle.includes("e")) {
-          width = snapPct(orig.width + dx, rect.width, EDIT_SNAP_PX);
+          width = snapPct(orig.width + dx, rect.width, snapPx);
         }
         if (handle.includes("w")) {
-          const nextW = snapPct(orig.width - dx, rect.width, EDIT_SNAP_PX);
+          const nextW = snapPct(orig.width - dx, rect.width, snapPx);
           const nextX = snapPct(
             orig.x + (orig.width - nextW),
             rect.width,
-            EDIT_SNAP_PX,
+            snapPx,
           );
           x = nextX;
           width = nextW;
         }
         if (handle.includes("s")) {
-          height = snapPct(orig.height + dy, rect.height, EDIT_SNAP_PX);
+          height = snapPct(orig.height + dy, rect.height, snapPx);
         }
         if (handle.includes("n")) {
-          const nextH = snapPct(orig.height - dy, rect.height, EDIT_SNAP_PX);
+          const nextH = snapPct(orig.height - dy, rect.height, snapPx);
           const nextY = snapPct(
             orig.y + (orig.height - nextH),
             rect.height,
-            EDIT_SNAP_PX,
+            snapPx,
           );
           y = nextY;
           height = nextH;

@@ -20,6 +20,8 @@ type FloorTableProps = {
   editMode: boolean;
   nowMs: number;
   appearing?: boolean;
+  /** Factor de escala visual (mesa y sillas); 1 = tamaño real. */
+  scale?: number;
   onSelect: (id: string) => void;
   onPositionChange: (id: string, x: number, y: number) => void;
   mapRef: RefObject<HTMLDivElement | null>;
@@ -209,6 +211,7 @@ export const FloorTable = ({
   editMode,
   nowMs,
   appearing = false,
+  scale = 1,
   onSelect,
   onPositionChange,
   mapRef,
@@ -262,8 +265,8 @@ export const FloorTable = ({
     const onMove = (ev: globalThis.PointerEvent) => {
       let x = ((ev.clientX - rect.left) / rect.width) * 100;
       let y = ((ev.clientY - rect.top) / rect.height) * 100;
-      x = snapToGrid(x, rect.width, EDIT_SNAP_PX);
-      y = snapToGrid(y, rect.height, EDIT_SNAP_PX);
+      x = snapToGrid(x, rect.width, EDIT_SNAP_PX * scale);
+      y = snapToGrid(y, rect.height, EDIT_SNAP_PX * scale);
       onPositionChange(
         table.id,
         Math.min(92, Math.max(8, x)),
@@ -289,7 +292,8 @@ export const FloorTable = ({
       style={{
         left: `${table.position.x}%`,
         top: `${table.position.y}%`,
-        transform: "translate(-50%, -50%)",
+        translate: "-50% -50%",
+        scale,
       }}
       onPointerDown={handlePointerDown}
       onClick={(e) => e.stopPropagation()}

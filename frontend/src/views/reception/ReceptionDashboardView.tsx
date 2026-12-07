@@ -26,6 +26,7 @@ import { StaffShell } from "../../components/ui/StaffShell";
 import { UserMenu, type UserMenuItem } from "../../components/ui/UserMenu";
 import { useToast } from "../../components/ui/useToast";
 import { clearStaffToken } from "../../config/api";
+import { useFloorScale } from "../../hooks/useFloorScale";
 import { useSocketRefresh } from "../../hooks/useSocketRefresh";
 import { closeShift } from "../../services/shiftService";
 import { maxGuestsForShape, VIEW_GRID_PX } from "../../constants/floorPlan";
@@ -95,6 +96,7 @@ export const ReceptionDashboardView = () => {
   const [clearZoneOpen, setClearZoneOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const mapRef = useRef<HTMLDivElement>(null);
+  const floorScale = useFloorScale(mapRef);
   const baselineRef = useRef<{
     tables: TableNodeData[];
     walls: FloorWallData[];
@@ -600,12 +602,14 @@ export const ReceptionDashboardView = () => {
                   style={{
                     backgroundImage:
                       "linear-gradient(to right, var(--color-canvas-dim) 1px, transparent 1px), linear-gradient(to bottom, var(--color-canvas-dim) 1px, transparent 1px)",
-                    backgroundSize: `${VIEW_GRID_PX}px ${VIEW_GRID_PX}px`,
+                    backgroundSize: `${VIEW_GRID_PX * floorScale}px ${VIEW_GRID_PX * floorScale}px`,
                   }}
                 />
               )}
 
-              {floorLoading && <ReceptionFloorSkeleton zone={zone} />}
+              {floorLoading && (
+                <ReceptionFloorSkeleton zone={zone} scale={floorScale} />
+              )}
 
               {floorError && (
                 <LoadErrorState
@@ -625,6 +629,7 @@ export const ReceptionDashboardView = () => {
                   onSelect={handleSelectWall}
                   onChange={handleWallChange}
                   mapRef={mapRef}
+                  scale={floorScale}
                 />
               ))}
 
@@ -641,6 +646,7 @@ export const ReceptionDashboardView = () => {
                   onSelect={handleSelectTable}
                   onPositionChange={handlePositionChange}
                   mapRef={mapRef}
+                  scale={floorScale}
                 />
               ))}
             </div>

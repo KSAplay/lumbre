@@ -758,7 +758,7 @@ export const ReceptionSidePanel = ({
   releaseCleaningBusy,
 }: ReceptionSidePanelProps) => {
   return (
-    <aside className="flex min-h-0 w-72 shrink-0 flex-col overflow-y-auto border-l border-slate-50 bg-canvas-white p-4 lg:w-80 lg:p-5">
+    <aside className="flex min-h-0 w-64 shrink-0 flex-col overflow-y-auto border-l border-slate-50 bg-canvas-white p-4 lg:w-80 lg:p-5">
       {loading ? (
         <ReceptionPanelSkeleton />
       ) : error ? (
