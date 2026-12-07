@@ -10,6 +10,8 @@ type AdminDialogProps = {
   footer?: ReactNode;
   /** Clase de ancho máximo; por defecto `max-w-lg`. */
   maxWidthClass?: string;
+  /** Clase de alto máximo; por defecto `max-h-[min(90dvh,720px)]`. */
+  maxHeightClass?: string;
 };
 
 /**
@@ -23,6 +25,7 @@ export const AdminDialog = ({
   children,
   footer,
   maxWidthClass = "max-w-lg",
+  maxHeightClass = "max-h-[min(90dvh,720px)]",
 }: AdminDialogProps) => {
   const { mounted, entering, handleAnimationEnd } = useCenterModalMotion(open);
 
@@ -46,7 +49,7 @@ export const AdminDialog = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="admin-dialog-title"
-        className={`relative z-10 flex max-h-[min(90dvh,720px)] w-full flex-col overflow-hidden rounded-[14px] bg-canvas-white shadow-lg ${maxWidthClass} ${
+        className={`relative z-10 flex w-full flex-col overflow-hidden rounded-[14px] bg-canvas-white shadow-lg ${maxHeightClass} ${maxWidthClass} ${
           entering ? "animate-admin-dialog-in" : "animate-admin-dialog-out"
         }`}
         onAnimationEnd={handleAnimationEnd}

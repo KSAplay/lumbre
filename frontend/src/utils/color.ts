@@ -3,7 +3,7 @@
  * @param hex - El color en formato hexadecimal
  * @returns El color en formato { r: number, g: number, b: number }
  */
-function parseHex(hex: string): { r: number; g: number; b: number } | null {
+export function parseHex(hex: string): { r: number; g: number; b: number } | null {
   const raw = hex.trim().replace("#", "");
   if (/^[0-9a-fA-F]{3}$/.test(raw)) {
     return {

@@ -4,8 +4,10 @@
 /**
  * Tokens de diseño.
  * Tailwind v4 los expone como utilidades (`bg-canvas`, `text-terracotta-300`, `animate-pin-shake`).
+ * `static` emite todas las variables en `:root`, también las que ninguna clase usa,
+ * para poder leerlas desde TypeScript (por ejemplo, al generar PDFs).
  */
-@theme {
+@theme static {
   /* Tipografía global */
   --font-sans: "Inter", sans-serif;
 

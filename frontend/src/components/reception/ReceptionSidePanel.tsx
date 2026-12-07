@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Ban,
   BrickWall,
@@ -41,9 +41,12 @@ import {
   elapsedSecondsSince,
   formatStatusElapsed,
 } from "../../utils/tableTime";
+import { formatTableLabel } from "../../utils/formatTableLabel";
 import { Badge } from "../ui/Badge";
+import { ConfirmModal } from "../ui/ConfirmModal";
 import { LoadErrorState } from "../ui/LoadErrorState";
 import { ReceptionPanelSkeleton } from "./ReceptionSkeletons";
+import { TableQrModal } from "./TableQrModal";
 
 type ReceptionSidePanelProps = {
   loading?: boolean;
@@ -341,13 +344,6 @@ const GlobalOverview = ({
         <SectionLabel>Acciones globales</SectionLabel>
         <button
           type="button"
-          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-cacao-300 px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cacao-400 active:scale-[0.98]"
-        >
-          <QrCode className="size-4" />
-          Generar QR (lote)
-        </button>
-        <button
-          type="button"
           disabled={!onReleaseCleaningTables || cleaningCount === 0 || releaseCleaningBusy}
           onClick={() => onReleaseCleaningTables?.()}
           className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-canvas-white px-3 py-2.5 text-sm font-semibold text-text-main ring-1 ring-slate-50 transition-colors hover:bg-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
@@ -574,6 +570,8 @@ const TableDetail = ({
   onChangeOrientation: (tableId: string, orientation: TableOrientation) => void;
   onRemoveTable: (tableId: string) => void;
 }) => {
+  const [qrConfirmOpen, setQrConfirmOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const actions = actionsForStatus(table.status);
   const guestsEditable = canEditGuests(table.status);
   const showElapsed = statusShowsElapsed(table.status);
@@ -693,6 +691,7 @@ const TableDetail = ({
 
           <button
             type="button"
+            onClick={() => setQrConfirmOpen(true)}
             className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-cacao-300 px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cacao-400 active:scale-[0.98]"
           >
             <QrCode className="size-4" />
@@ -700,6 +699,27 @@ const TableDetail = ({
           </button>
         </div>
       )}
+
+      <ConfirmModal
+        open={qrConfirmOpen}
+        tone="cacao"
+        icon={<QrCode className="size-8" strokeWidth={2} />}
+        title={`¿Generar el QR de la ${formatTableLabel(table.number)}?`}
+        description="Se creará la tarjeta con el código QR que da acceso a la carta de esta mesa."
+        confirmLabel="Generar"
+        cancelLabel="Cancelar"
+        onCancel={() => setQrConfirmOpen(false)}
+        onConfirm={() => {
+          setQrConfirmOpen(false);
+          setQrOpen(true);
+        }}
+      />
+
+      <TableQrModal
+        open={qrOpen}
+        tableNumber={table.number}
+        onClose={() => setQrOpen(false)}
+      />
 
       {editMode && (
         <div className="mt-auto border-t border-slate-50 pt-4">
