@@ -6,8 +6,9 @@ import { SOCKET_EVENTS } from "../../services/socketEvents";
 import { useSocketRefresh } from "../../hooks/useSocketRefresh";
 import type { ShiftDetail } from "../../types/shift";
 import { formatEuro } from "../../utils/money";
-import { downloadShiftExcel, downloadShiftPdf } from "../../utils/shiftExport";
+import { downloadShiftExcel } from "../../utils/shiftExport";
 import { ShiftDetailModal } from "./ShiftDetailModal";
+import { ShiftPdfPreviewModal } from "./ShiftPdfPreviewModal";
 
 /**
  * Historial de cierres de turno con detalle, PDF y Excel.
@@ -22,6 +23,8 @@ export const AdminHistoryPanel = ({
   const [error, setError] = useState(false);
   const [detail, setDetail] = useState<ShiftDetail | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [pdfShift, setPdfShift] = useState<ShiftDetail | null>(null);
+  const [pdfOpen, setPdfOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -104,7 +107,7 @@ export const AdminHistoryPanel = ({
           </p>
         ) : (
           <table className="w-full min-w-180 text-left text-sm">
-            <thead className="sticky top-0 bg-canvas text-sm font-bold tracking-wide text-text-muted uppercase">
+            <thead className="sticky top-0 bg-canvas-muted text-sm font-bold tracking-wide text-text-main uppercase">
               <tr className="border-b border-slate-50">
                 <th className="px-4 py-3">Fecha de cierre</th>
                 <th className="px-4 py-3">Cerrado por</th>
@@ -148,12 +151,15 @@ export const AdminHistoryPanel = ({
                       </button>
                       <button
                         type="button"
-                        aria-label="Descargar PDF"
+                        aria-label="Vista previa del PDF"
                         disabled={busyId === shift.id}
                         onClick={() =>
-                          void withFullShift(shift.id, downloadShiftPdf)
+                          void withFullShift(shift.id, (full) => {
+                            setPdfShift(full);
+                            setPdfOpen(true);
+                          })
                         }
-                        className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-cacao-300 transition-colors hover:bg-cacao-100 disabled:opacity-50"
+                        className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-toast-red transition-colors hover:bg-toast-red-soft disabled:opacity-50"
                       >
                         <FileText className="size-4" />
                       </button>
@@ -181,6 +187,11 @@ export const AdminHistoryPanel = ({
         open={detailOpen}
         shift={detail}
         onClose={() => setDetailOpen(false)}
+      />
+      <ShiftPdfPreviewModal
+        open={pdfOpen}
+        shift={pdfShift}
+        onClose={() => setPdfOpen(false)}
       />
     </div>
   );

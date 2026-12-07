@@ -19,11 +19,12 @@ function formatRange(shift: ShiftDetail): string {
 }
 
 /**
- * Descarga un PDF con el detalle del cierre de turno.
+ * Construye el PDF del cierre de turno.
  *
  * @param shift - Snapshot persistido del turno.
+ * @returns Documento del cierre de turno.
  */
-export function downloadShiftPdf(shift: ShiftDetail): void {
+function buildShiftPdf(shift: ShiftDetail): jsPDF {
   const doc = new jsPDF();
   doc.setFontSize(16);
   doc.text("Cierre de turno — Lumbre", 14, 18);
@@ -48,7 +49,27 @@ export function downloadShiftPdf(shift: ShiftDetail): void {
     headStyles: { fillColor: [224, 122, 95] },
   });
 
-  doc.save(`turno-lumbre-${stamp(shift)}.pdf`);
+  return doc;
+}
+
+/**
+ * Genera el PDF del cierre como blob, sin iniciar la descarga.
+ *
+ * @param shift - Snapshot persistido del turno.
+ * @returns Documento PDF listo para mostrar en un visor.
+ */
+export function buildShiftPdfBlob(shift: ShiftDetail): Blob {
+  return buildShiftPdf(shift).output("blob");
+}
+
+/**
+ * Nombre con el que se guarda el PDF de un cierre.
+ *
+ * @param shift - Snapshot persistido del turno.
+ * @returns `turno-lumbre-` más la fecha de cierre (`AAAA-MM-DD`) y la extensión `.pdf`.
+ */
+export function shiftPdfFileName(shift: ShiftDetail): string {
+  return `turno-lumbre-${stamp(shift)}.pdf`;
 }
 
 /**
