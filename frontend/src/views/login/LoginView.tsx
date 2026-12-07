@@ -20,6 +20,7 @@ export const LoginView = () => {
 
   const releaseKey = () => setPressedKey(null);
 
+  /** Envía el PIN al servidor. */
   const submitPin = async (fullPin: string) => {
     if (submittingRef.current) return;
     submittingRef.current = true;
@@ -28,13 +29,22 @@ export const LoginView = () => {
     try {
       const result = await authenticatePin(fullPin);
       navigate(result.redirectPath, { replace: true });
-    } catch {
+    } catch (error) {
+      /** `fetch` rechaza con `TypeError` cuando no hay respuesta del servidor.
+       *  Si no hay conexión, se muestra un mensaje de error.
+       *  Si el PIN es incorrecto, se muestra un mensaje de error.
+       *  Si el PIN es correcto, se redirige al panel correspondiente.
+       */
+      const serverUnreachable = error instanceof TypeError;
       setShake(true);
       showToast({
-        message: "PIN incorrecto. Inténtalo de nuevo.",
+        message: serverUnreachable
+          ? "No hay conexión con el servidor. Inténtalo más tarde."
+          : "PIN incorrecto. Inténtalo de nuevo.",
         tone: "terracotta",
         position: "top-center",
       });
+      /** Resetea el PIN y detiene la animación de sacudida. */
       window.setTimeout(() => {
         setPin("");
         setShake(false);
@@ -45,6 +55,7 @@ export const LoginView = () => {
     }
   };
 
+  /** Añade un dígito al PIN. */
   const appendDigit = (digit: string) => {
     if (submittingRef.current || pin.length >= PIN_LENGTH) return;
 
@@ -56,11 +67,13 @@ export const LoginView = () => {
     }
   };
 
+  /** Elimina el último dígito del PIN. */
   const deleteDigit = () => {
     if (submittingRef.current || pin.length === 0) return;
     setPin((prev) => prev.slice(0, -1));
   };
 
+  /** Clase CSS para el botón de dígito. */
   const digitButtonClass = (key: string) => {
     const isPressed = pressedKey === key;
     return `flex size-16 cursor-pointer items-center justify-center rounded-full text-2xl font-bold shadow-sm transition-all duration-150 ease-out md:size-18 md:text-[1.65rem] ${
@@ -72,9 +85,9 @@ export const LoginView = () => {
 
   return (
     <div className="flex min-h-dvh flex-col bg-terracotta-300 font-sans text-text-main md:landscape:flex-row lg:flex-row">
-      {/* Bloque marca (terracota) */}
+      {/* Bloque marca */}
       <aside className="relative flex shrink-0 flex-col px-5 pt-5 pb-3 text-white md:landscape:h-dvh md:landscape:w-[40%] md:landscape:justify-between md:landscape:px-8 md:landscape:py-10 lg:h-dvh lg:w-[40%] lg:justify-between lg:px-10 lg:py-12">
-        {/* Marca + bienvenida (en móvil solo logo y nombre) */}
+        {/* Marca + bienvenida */}
         <div className="flex flex-col items-center md:landscape:flex-1 md:landscape:justify-center lg:flex-1 lg:justify-center">
           <div className="flex items-center gap-2.5 md:landscape:flex-col md:landscape:gap-4 lg:flex-col lg:gap-5">
             <LumbreLogo className="size-9 text-white md:landscape:size-16 lg:size-20" />
