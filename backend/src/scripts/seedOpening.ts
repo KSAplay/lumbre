@@ -21,10 +21,16 @@ import { Table } from "../models/Table.js";
 import { TablePayment } from "../models/TablePayment.js";
 import { Zone } from "../models/Zone.js";
 import { hashPin } from "../utils/password.js";
+import {
+  HISTORY_DAYS_BACK,
+  seedHistory,
+  type DishRef,
+} from "./seedHistory.js";
 
 /**
  * Vacía el servicio y deja el restaurante a punto de abrir.
- * Conserva carta, plano y empleados. No crea rondas, avisos ni cobros.
+ * Conserva carta, plano y empleados, y añade el historial de días anteriores
+ * (cobros y cierres de turno). No crea rondas, avisos ni cobros de hoy.
  *
  * @throws Error si el mock referencia una categoría inexistente.
  */
@@ -50,6 +56,8 @@ async function seedOpening(): Promise<void> {
   await Settings.create({ key: SETTINGS_KEY, restaurantName: "Lumbre" });
 
   console.log("[seed:apertura] Staff…");
+  let receptionId: string | undefined;
+  let receptionName = "Recepción";
   const kitchenPin = staffMock.find((s) => s.role === "cocina")?.pin;
   const kitchenPinHash = kitchenPin ? await hashPin(kitchenPin) : undefined;
   for (const s of staffMock) {
@@ -57,7 +65,7 @@ async function seedOpening(): Promise<void> {
       s.role === "cocina" && kitchenPinHash
         ? kitchenPinHash
         : await hashPin(s.pin);
-    await Staff.create({
+    const doc = await Staff.create({
       name: s.name,
       phone: s.phone,
       pinHash,
@@ -66,6 +74,10 @@ async function seedOpening(): Promise<void> {
       active: true,
       createdAt: new Date(now - s.daysAgo * 86_400_000),
     });
+    if (s.role === "recepcion" && !receptionId) {
+      receptionId = String(doc._id);
+      receptionName = doc.name;
+    }
   }
   if (kitchenPinHash) await saveKitchenPinHash(kitchenPinHash);
 
@@ -81,12 +93,13 @@ async function seedOpening(): Promise<void> {
     categoryIdBySlug.set(cat.slug, String(doc._id));
   }
 
+  const dishByCode = new Map<number, DishRef>();
   for (const dish of dishesMock) {
     const categoryId = categoryIdBySlug.get(dish.categorySlug);
     if (!categoryId) {
       throw new Error(`Categoría no encontrada: ${dish.categorySlug}`);
     }
-    await MenuItem.create({
+    const doc = await MenuItem.create({
       code: dish.code,
       name: dish.name,
       price: dish.price,
@@ -94,6 +107,11 @@ async function seedOpening(): Promise<void> {
       description: dish.description,
       imageUrl: dish.imageUrl,
       isAvailable: dish.isAvailable,
+    });
+    dishByCode.set(dish.code, {
+      _id: String(doc._id),
+      name: dish.name,
+      price: dish.price,
     });
   }
 
@@ -122,6 +140,17 @@ async function seedOpening(): Promise<void> {
       statusChangedAt: new Date(now),
     });
   }
+
+  console.log("[seed:apertura] Historial de días anteriores…");
+  await seedHistory({
+    now,
+    dishByCode,
+    firstNumber: 1,
+    firstDaysAgo: 1,
+    lastDaysAgo: HISTORY_DAYS_BACK,
+    ...(receptionId ? { receptionId } : {}),
+    receptionName,
+  });
 
   console.log("[seed:apertura] Completado. Restaurante a punto de abrir.");
   console.log(

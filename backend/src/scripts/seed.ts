@@ -28,6 +28,7 @@ import { Zone } from "../models/Zone.js";
 import { formatTableLabel } from "../utils/formatTableLabel.js";
 import { hashPin } from "../utils/password.js";
 import { computeSalesSummary } from "../utils/salesStats.js";
+import { HISTORY_DAYS_BACK, seedHistory } from "./seedHistory.js";
 
 /**
  * Convierte minutos a fecha.
@@ -346,6 +347,19 @@ async function seed(): Promise<void> {
       ),
     nextAfterRounds + yesterdaySalesMock.length,
   );
+
+  console.log("[seed] Historial de días anteriores…");
+  await seedHistory({
+    now,
+    dishByCode,
+    firstNumber:
+      nextAfterRounds + yesterdaySalesMock.length + todaySalesMock.length,
+    /** Ayer ya lo cubre `yesterdaySalesMock`. */
+    firstDaysAgo: 2,
+    lastDaysAgo: HISTORY_DAYS_BACK,
+    ...(receptionId ? { receptionId } : {}),
+    receptionName,
+  });
 
   console.log("[seed] Completado.");
   console.log(
