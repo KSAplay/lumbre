@@ -1,6 +1,12 @@
 import type { Category, Dish } from "../types/menu";
 import type { CustomerOrderStatus } from "../constants/orderStatus";
+import type { TableStatus } from "../types/table";
 import { apiRequest } from "../config/api";
+
+export type TableAccess = {
+  available: boolean;
+  status: TableStatus;
+};
 
 export type MenuResponse = {
   categories: Category[];
@@ -74,6 +80,20 @@ type RoundApi = {
   note?: string;
   items: OrderLinePayload[];
 };
+
+/**
+ * Consulta si la carta de la mesa está habilitada.
+ *
+ * Solo lo está mientras la mesa tiene una visita abierta.
+ *
+ * @param tableId - Parámetro de la URL `/mesa/:tableId`.
+ * @throws Error si la mesa no existe o el servidor no responde.
+ */
+export async function getTableAccess(tableId: string): Promise<TableAccess> {
+  return apiRequest<TableAccess>(
+    `/mesas/${encodeURIComponent(tableId)}/acceso`,
+  );
+}
 
 /** Obtiene la carta (categorías + platos). */
 export async function getMenu(): Promise<MenuResponse> {

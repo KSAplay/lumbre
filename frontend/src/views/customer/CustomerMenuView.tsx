@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import {
   ImageOff,
+  Lock,
   LogOut,
   Maximize,
   Menu,
@@ -12,6 +13,7 @@ import {
   Search,
   ShoppingBag,
   UtensilsCrossed,
+  type LucideIcon,
 } from "lucide-react";
 import {
   CartSheet,
@@ -31,7 +33,11 @@ import {
   disconnectSocket,
 } from "../../services/socketClient";
 import { useSocketRefresh } from "../../hooks/useSocketRefresh";
-import { getMenu, getTableRounds } from "../../services/orderService";
+import {
+  getMenu,
+  getTableAccess,
+  getTableRounds,
+} from "../../services/orderService";
 import type { Category, CategoryId, Dish } from "../../types/menu";
 
 type SelectedCategory = CategoryId | "ALL";
@@ -49,6 +55,7 @@ const armHistoryGuard = () => {
 };
 
 const CUSTOMER_MENU_EVENTS = [SOCKET_EVENTS.MENU_UPDATED] as const;
+const CUSTOMER_ACCESS_EVENTS = [SOCKET_EVENTS.TABLE_STATUS] as const;
 const CUSTOMER_ROUND_EVENTS = [
   SOCKET_EVENTS.ORDER_NEW,
   SOCKET_EVENTS.ORDER_STATUS,
@@ -93,6 +100,7 @@ export const CustomerMenuView = () => {
   const [dishes, setDishes] = useState<Dish[]>([]);
   const [menuLoading, setMenuLoading] = useState(true);
   const [menuError, setMenuError] = useState(false);
+  const [menuLocked, setMenuLocked] = useState(false);
   const [cartItems, setCartItems] = useState<CartLine[]>([]);
   const [sentOrders, setSentOrders] = useState<SentOrder[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -104,6 +112,7 @@ export const CustomerMenuView = () => {
     () => typeof document !== "undefined" && !!document.fullscreenElement,
   );
 
+  const menuLockedRef = useRef(false);
   const leaveConfirmOpenRef = useRef(false);
   const isCartOpenRef = useRef(false);
   const isOrdersOpenRef = useRef(false);
@@ -141,11 +150,15 @@ export const CustomerMenuView = () => {
       setMenuError(false);
 
       try {
-        const [menu, rounds] = await Promise.all([
+        const [menu, rounds, access] = await Promise.all([
           getMenu(),
           getTableRounds(tableId ?? ""),
+          getTableAccess(tableId ?? ""),
         ]);
         if (cancelled) return;
+        menuLockedRef.current = !access.available;
+        setMenuLocked(!access.available);
+        if (!access.available) return;
         const available = menu.dishes.filter((dish) => dish.isAvailable);
         setDishes(available);
         setCategories(
@@ -183,7 +196,7 @@ export const CustomerMenuView = () => {
   }, []);
 
   const refreshRounds = useCallback(async () => {
-    if (!tableId) return;
+    if (!tableId || menuLockedRef.current) return;
     try {
       const rounds = await getTableRounds(tableId);
       setSentOrders(mapSentOrders(rounds));
@@ -191,6 +204,34 @@ export const CustomerMenuView = () => {
       /* el siguiente evento reintenta */
     }
   }, [tableId]);
+
+  /**
+   * Sincroniza el bloqueo de la carta con el estado actual de la mesa.
+   * Al bloquear descarta carrito y pedidos; al desbloquear carga la carta.
+   */
+  const refreshAccess = useCallback(async () => {
+    if (!tableId) return;
+    try {
+      const { available } = await getTableAccess(tableId);
+      const wasLocked = menuLockedRef.current;
+      if (available === !wasLocked) return;
+
+      menuLockedRef.current = !available;
+      setMenuLocked(!available);
+
+      if (!available) {
+        setCartItems([]);
+        setSentOrders([]);
+        setIsCartOpen(false);
+        setIsOrdersOpen(false);
+        return;
+      }
+
+      await Promise.all([refreshMenu(), refreshRounds()]);
+    } catch {
+      /* el siguiente evento reintenta */
+    }
+  }, [tableId, refreshMenu, refreshRounds]);
 
   useEffect(() => {
     if (!tableId) return;
@@ -204,6 +245,13 @@ export const CustomerMenuView = () => {
   useSocketRefresh(CUSTOMER_ROUND_EVENTS, () => {
     void refreshRounds();
   }, Boolean(tableId));
+  useSocketRefresh(
+    CUSTOMER_ACCESS_EVENTS,
+    () => {
+      void refreshAccess();
+    },
+    Boolean(tableId),
+  );
 
   /*
    * Candado simple: una sola entrada fantasma.
@@ -420,70 +468,74 @@ export const CustomerMenuView = () => {
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[1.75rem] bg-canvas shadow-[0_-8px_24px_rgba(43,44,52,0.08)]">
           <div className="mx-auto flex h-full w-full flex-col gap-4 p-5 md:mx-auto md:max-w-2xl md:gap-5 md:px-8 md:py-6 xl:max-w-none xl:px-8">
             {/* Buscador */}
-            <div className="relative w-full shrink-0">
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar..."
-                className="w-full rounded-full border-0 bg-canvas-white py-3 pr-11 pl-4 text-sm text-text-main shadow-sm placeholder:text-text-muted outline-none md:py-3.5 md:text-base"
-              />
-              <Search
-                className="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 text-text-muted"
-                aria-hidden
-              />
-            </div>
+            {!menuLocked && (
+              <div className="relative w-full shrink-0">
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Buscar..."
+                  className="w-full rounded-full border-0 bg-canvas-white py-3 pr-11 pl-4 text-sm text-text-main shadow-sm placeholder:text-text-muted outline-none md:py-3.5 md:text-base"
+                />
+                <Search
+                  className="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 text-text-muted"
+                  aria-hidden
+                />
+              </div>
+            )}
 
             {/* Categorías */}
-            <div
-              className="flex shrink-0 gap-2 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-none] [&::-webkit-scrollbar]:hidden"
-              role="tablist"
-              aria-label="Categorías"
-            >
-              {menuLoading
-                ? Array.from({ length: 5 }, (_, i) => (
-                    <div
-                      key={i}
-                      className={`h-7 shrink-0 animate-pulse rounded-full bg-canvas-white/80 shadow-sm md:h-8 ${
-                        i === 0
-                          ? "w-9"
-                          : i === 1
-                            ? "w-20"
-                            : i === 2
-                              ? "w-24"
-                              : "w-16"
-                      }`}
-                      aria-hidden
-                    />
-                  ))
-                : categoryTabs.map((tab) => {
-                    const isActive = selectedCategory === tab.id;
-
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={isActive}
-                        aria-label={tab.ariaLabel}
-                        onClick={() => setSelectedCategory(tab.id)}
-                        className={`h-7 shrink-0 rounded-full text-[13px] font-bold whitespace-nowrap shadow-sm transition-transform duration-150 ease-out active:scale-95 md:h-8 md:text-[14px] cursor-pointer ${
-                          tab.id === "ALL" ? "px-2.5" : "px-4"
-                        } ${
-                          isActive
-                            ? "bg-latte-400 text-white"
-                            : "bg-canvas-white text-text-main"
+            {!menuLocked && (
+              <div
+                className="flex shrink-0 gap-2 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-none] [&::-webkit-scrollbar]:hidden"
+                role="tablist"
+                aria-label="Categorías"
+              >
+                {menuLoading
+                  ? Array.from({ length: 5 }, (_, i) => (
+                      <div
+                        key={i}
+                        className={`h-7 shrink-0 animate-pulse rounded-full bg-canvas-white/80 shadow-sm md:h-8 ${
+                          i === 0
+                            ? "w-9"
+                            : i === 1
+                              ? "w-20"
+                              : i === 2
+                                ? "w-24"
+                                : "w-16"
                         }`}
-                      >
-                        {tab.id === "ALL" ? (
-                          <Menu className="size-5" strokeWidth={2.6} />
-                        ) : (
-                          tab.label
-                        )}
-                      </button>
-                    );
-                  })}
-            </div>
+                        aria-hidden
+                      />
+                    ))
+                  : categoryTabs.map((tab) => {
+                      const isActive = selectedCategory === tab.id;
+
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          aria-label={tab.ariaLabel}
+                          onClick={() => setSelectedCategory(tab.id)}
+                          className={`h-7 shrink-0 rounded-full text-[13px] font-bold whitespace-nowrap shadow-sm transition-transform duration-150 ease-out active:scale-95 md:h-8 md:text-[14px] cursor-pointer ${
+                            tab.id === "ALL" ? "px-2.5" : "px-4"
+                          } ${
+                            isActive
+                              ? "bg-latte-400 text-white"
+                              : "bg-canvas-white text-text-main"
+                          }`}
+                        >
+                          {tab.id === "ALL" ? (
+                            <Menu className="size-5" strokeWidth={2.6} />
+                          ) : (
+                            tab.label
+                          )}
+                        </button>
+                      );
+                    })}
+              </div>
+            )}
 
             {/* Lista de platos */}
             <section
@@ -492,6 +544,12 @@ export const CustomerMenuView = () => {
             >
               {menuLoading ? (
                 <DishListSkeleton />
+              ) : menuLocked ? (
+                <MenuEmptyState
+                  icon={Lock}
+                  title="El menú aún no está disponible"
+                  description="Tu mesa todavía no está activa. Avisa al personal de sala para poder pedir."
+                />
               ) : menuError ? (
                 <MenuEmptyState
                   title="No se pudo cargar la carta"
@@ -537,53 +595,55 @@ export const CustomerMenuView = () => {
           </div>
 
           {/* Botones flotantes */}
-          <div className="absolute right-5 bottom-5 z-30 flex flex-col-reverse items-end gap-3 md:right-8 md:bottom-6">
-            <button
-              type="button"
-              aria-label="Ver tu pedido"
-              onClick={openCart}
-              className={`cursor-pointer relative flex size-13.75 items-center justify-center rounded-full bg-terracotta-400 text-white shadow-md transition-all duration-150 ${
-                fabPressed
-                  ? "scale-90 bg-terracotta-500 shadow-sm"
-                  : "scale-100"
-              }`}
-            >
-              <ShoppingBag
-                className={`size-8 transition-transform ${
-                  fabPressed ? "scale-90" : "scale-100"
-                }`}
-                strokeWidth={1.8}
-              />
-              {cartCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full bg-canvas-white text-[11px] font-black text-terracotta-400">
-                  {cartCount > 99 ? "99+" : cartCount}
-                </span>
-              )}
-            </button>
-
-            {sentOrders.length > 0 && (
+          {!menuLocked && (
+            <div className="absolute right-5 bottom-5 z-30 flex flex-col-reverse items-end gap-3 md:right-8 md:bottom-6">
               <button
                 type="button"
-                aria-label="Ver pedidos realizados"
-                onClick={openOrders}
-                className={`cursor-pointer relative flex size-13.75 items-center justify-center rounded-full bg-canvas-white text-terracotta-400 shadow-md transition-all ${
-                  ordersFabPressed
-                    ? "scale-90 bg-canvas-muted shadow-sm"
+                aria-label="Ver tu pedido"
+                onClick={openCart}
+                className={`cursor-pointer relative flex size-13.75 items-center justify-center rounded-full bg-terracotta-400 text-white shadow-md transition-all duration-150 ${
+                  fabPressed
+                    ? "scale-90 bg-terracotta-500 shadow-sm"
                     : "scale-100"
                 }`}
               >
-                <ReceiptText
-                  className={`size-8 transition-transform duration-150 ${
-                    ordersFabPressed ? "scale-90" : "scale-100"
+                <ShoppingBag
+                  className={`size-8 transition-transform ${
+                    fabPressed ? "scale-90" : "scale-100"
                   }`}
                   strokeWidth={1.8}
                 />
-                <span className="absolute -top-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full bg-terracotta-400 text-[11px] font-black text-white">
-                  {sentOrders.length > 99 ? "99+" : sentOrders.length}
-                </span>
+                {cartCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full bg-canvas-white text-[11px] font-black text-terracotta-400">
+                    {cartCount > 99 ? "99+" : cartCount}
+                  </span>
+                )}
               </button>
-            )}
-          </div>
+
+              {sentOrders.length > 0 && (
+                <button
+                  type="button"
+                  aria-label="Ver pedidos realizados"
+                  onClick={openOrders}
+                  className={`cursor-pointer relative flex size-13.75 items-center justify-center rounded-full bg-canvas-white text-terracotta-400 shadow-md transition-all ${
+                    ordersFabPressed
+                      ? "scale-90 bg-canvas-muted shadow-sm"
+                      : "scale-100"
+                  }`}
+                >
+                  <ReceiptText
+                    className={`size-8 transition-transform duration-150 ${
+                      ordersFabPressed ? "scale-90" : "scale-100"
+                    }`}
+                    strokeWidth={1.8}
+                  />
+                  <span className="absolute -top-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full bg-terracotta-400 text-[11px] font-black text-white">
+                    {sentOrders.length > 99 ? "99+" : sentOrders.length}
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <CartSheet
@@ -661,14 +721,16 @@ const DishListSkeleton = () => (
 );
 
 const MenuEmptyState = ({
+  icon: Icon = UtensilsCrossed,
   title,
   description,
 }: {
+  icon?: LucideIcon;
   title: string;
   description: string;
 }) => (
   <div className="flex h-full min-h-48 flex-col items-center justify-center gap-3 px-6 pb-20 text-center">
-    <UtensilsCrossed
+    <Icon
       className="size-16 text-text-main md:size-20"
       strokeWidth={1.4}
       aria-hidden

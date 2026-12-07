@@ -15,6 +15,16 @@ export const OCCUPIED_STATUSES = [
 ] as const;
 
 /**
+ * Indica si los clientes pueden usar la carta de una mesa en ese estado.
+ *
+ * @param status - Estado actual de la mesa.
+ * @returns `true` solo cuando la mesa tiene una visita abierta.
+ */
+export function isTableOpenForCustomers(status: string): boolean {
+  return (OCCUPIED_STATUSES as readonly string[]).includes(status);
+}
+
+/**
  * Asigna un identificador de visita a la mesa si aún no tiene uno.
  * No guarda el documento: el llamador decide cuándo persistir.
  *

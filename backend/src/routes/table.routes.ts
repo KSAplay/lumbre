@@ -7,6 +7,7 @@ import {
 } from "../controllers/table.controller.js";
 import {
   requestBill,
+  getTableAccess,
   requestHelp,
   sendManualRound,
   sendRound,
@@ -29,6 +30,10 @@ tableRouter.post("/mesas/liberar-limpias", authMiddleware, (req, res, next) => {
 
 tableRouter.post("/mesas/:id/estado", authMiddleware, (req, res, next) => {
   void updateTableStatus(req, res).catch(next);
+});
+
+tableRouter.get("/mesas/:id/acceso", (req, res, next) => {
+  void getTableAccess(req, res).catch(next);
 });
 
 tableRouter.post("/mesas/:id/ayuda", (req, res, next) => {

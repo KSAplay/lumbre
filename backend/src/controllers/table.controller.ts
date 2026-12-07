@@ -18,6 +18,7 @@ import {
   orderRooms,
   SOCKET_EVENTS,
   SOCKET_ROOMS,
+  tableRoom,
 } from "../sockets/events.js";
 import { emitTo } from "../sockets/io.js";
 
@@ -291,7 +292,7 @@ export async function updateTableStatus(
   await table.save();
 
   const tableKey = String(table._id);
-  emitTo(FLOOR_ROOMS, SOCKET_EVENTS.TABLE_STATUS, {
+  emitTo([...FLOOR_ROOMS, tableRoom(tableKey)], SOCKET_EVENTS.TABLE_STATUS, {
     tableId: tableKey,
     status: table.status,
   });

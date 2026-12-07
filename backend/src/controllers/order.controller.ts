@@ -10,7 +10,10 @@ import { Notification } from "../models/Notification.js";
 import { Table } from "../models/Table.js";
 import { formatTableLabel } from "../utils/formatTableLabel.js";
 import { HttpError } from "../utils/httpError.js";
-import { ensureTableSession } from "../utils/tableSession.js";
+import {
+  ensureTableSession,
+  isTableOpenForCustomers,
+} from "../utils/tableSession.js";
 import {
   FLOOR_ROOMS,
   orderRooms,
@@ -62,6 +65,33 @@ async function resolveTable(tableParam: string) {
     throw new HttpError(404, "Mesa no encontrada");
   }
   return table;
+}
+
+/**
+ * Como {@link resolveTable}, pero exige que la mesa tenga una visita abierta.
+ *
+ * @throws HttpError 403 si la mesa está libre, reservada o en limpieza.
+ */
+async function resolveOpenTable(tableParam: string) {
+  const table = await resolveTable(tableParam);
+  if (!isTableOpenForCustomers(table.status)) {
+    throw new HttpError(403, "El menú de esta mesa aún no está disponible");
+  }
+  return table;
+}
+
+/**
+ * Indica si la carta de una mesa está habilitada para los clientes.
+ */
+export async function getTableAccess(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const table = await resolveTable(String(req.params.id ?? ""));
+  res.json({
+    available: isTableOpenForCustomers(table.status),
+    status: table.status,
+  });
 }
 
 async function buildItems(lines: LineBody[]) {
@@ -208,7 +238,7 @@ export async function getKitchenTickets(
  */
 export async function requestHelp(req: Request, res: Response): Promise<void> {
   const tableId = String(req.params.id ?? "");
-  const table = await resolveTable(tableId);
+  const table = await resolveOpenTable(tableId);
   table.helpRequestedAt = new Date();
   await table.save();
 
@@ -233,7 +263,7 @@ export async function requestHelp(req: Request, res: Response): Promise<void> {
  */
 export async function requestBill(req: Request, res: Response): Promise<void> {
   const tableId = String(req.params.id ?? "");
-  const table = await resolveTable(tableId);
+  const table = await resolveOpenTable(tableId);
   table.billRequestedAt = new Date();
   ensureTableSession(table);
   table.status = "cuenta";
@@ -267,7 +297,7 @@ export async function requestBill(req: Request, res: Response): Promise<void> {
  */
 export async function sendRound(req: Request, res: Response): Promise<void> {
   const tableId = String(req.params.id ?? "");
-  const table = await resolveTable(tableId);
+  const table = await resolveOpenTable(tableId);
   const note =
     typeof req.body?.note === "string" && req.body.note.trim()
       ? req.body.note.trim()
