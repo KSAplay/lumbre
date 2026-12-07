@@ -1,5 +1,5 @@
-import { useEffect } from "react";
 import { Check, TriangleAlert } from "lucide-react";
+import { useEscapeDismiss } from "../../hooks/useEscapeDismiss";
 import {
   KITCHEN_ALERT_ORDER,
   KITCHEN_ALERTS,
@@ -27,16 +27,7 @@ export const KitchenAlertModal = ({
 }: KitchenAlertModalProps) => {
   const { mounted, entering, handleAnimationEnd } = useCenterModalMotion(open);
 
-  useEffect(() => {
-    if (!mounted) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [mounted, onClose]);
+  useEscapeDismiss(open, onClose);
 
   if (!mounted) return null;
 

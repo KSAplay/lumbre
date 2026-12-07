@@ -27,6 +27,7 @@ import {
   formatStatusElapsed,
 } from "../../utils/tableTime";
 import type { WaiterTableAction } from "../../types/waiter";
+import { useEscapeDismiss } from "../../hooks/useEscapeDismiss";
 import { Badge } from "../ui/Badge";
 
 type ActionConfig = {
@@ -140,14 +141,7 @@ export const WaiterTableSheet = ({
     return () => cancelAnimationFrame(id);
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  useEscapeDismiss(open, onClose);
 
   if (!shownTable) return null;
 

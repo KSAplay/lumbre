@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
+import { useEscapeDismiss } from "../../hooks/useEscapeDismiss";
 import { CategoryPill } from "./CategoryPill";
 
 /** Opción para el selector. */
@@ -58,6 +59,8 @@ export const AdminSelect = ({
   /** Opción seleccionada. */
   const selected = options.find((option) => option.value === value) ?? null;
 
+  useEscapeDismiss(open, () => setOpen(false));
+
   /** Efecto para controlar la posición y dimensiones del menú desplegable. */
   useEffect(() => {
     if (!open) return;
@@ -85,19 +88,13 @@ export const AdminSelect = ({
       if (menuRef.current?.contains(target)) return;
       setOpen(false);
     };
-    /** Función para cerrar el menú desplegable al presionar la tecla Esc. */
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
 
     /** Event listeners para controlar la posición y dimensiones del menú desplegable. */
     window.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
     return () => {
       window.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
@@ -136,43 +133,43 @@ export const AdminSelect = ({
       {open &&
         box &&
         createPortal(
-        <div
-          ref={menuRef}
-          role="listbox"
-          aria-label={ariaLabel}
-          style={{
-            left: box.left,
-            width: box.width,
-            top: box.top,
-            bottom: box.bottom,
-          }}
-          className="fixed z-[80] max-h-60 overflow-y-auto rounded-lg bg-canvas-white py-1 shadow-lg ring-1 ring-slate-50"
-        >
-          {/** Opciones disponibles para el selector. */}
-          {options.map((option) => {
-            const isSelected = option.value === value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                role="option"
-                aria-selected={isSelected}
-                onClick={() => {
-                  onChange(option.value);
-                  setOpen(false);
-                }}
-                className={`flex w-full cursor-pointer items-center px-3 py-2 text-left text-sm font-semibold ${
-                  isSelected
-                    ? "bg-terracotta-100 text-text-main"
-                    : "text-text-main hover:bg-canvas-muted"
-                }`}
-              >
-                {/** Renderiza la opción seleccionada. */}
-                <OptionFace option={option} />
-              </button>
-            );
-          })}
-        </div>,
+          <div
+            ref={menuRef}
+            role="listbox"
+            aria-label={ariaLabel}
+            style={{
+              left: box.left,
+              width: box.width,
+              top: box.top,
+              bottom: box.bottom,
+            }}
+            className="fixed z-80 max-h-60 overflow-y-auto rounded-lg bg-canvas-white py-1 shadow-lg ring-1 ring-slate-50"
+          >
+            {/** Opciones disponibles para el selector. */}
+            {options.map((option) => {
+              const isSelected = option.value === value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  onClick={() => {
+                    onChange(option.value);
+                    setOpen(false);
+                  }}
+                  className={`flex w-full cursor-pointer items-center px-3 py-2 text-left text-sm font-semibold ${
+                    isSelected
+                      ? "bg-terracotta-100 text-text-main"
+                      : "text-text-main hover:bg-canvas-muted"
+                  }`}
+                >
+                  {/** Renderiza la opción seleccionada. */}
+                  <OptionFace option={option} />
+                </button>
+              );
+            })}
+          </div>,
           document.body,
         )}
     </div>

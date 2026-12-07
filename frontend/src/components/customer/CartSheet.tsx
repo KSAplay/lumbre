@@ -21,6 +21,7 @@ import {
 import { ConfirmModal } from "../ui/ConfirmModal";
 import { MarqueeText } from "../ui/MarqueeText";
 import { useToast } from "../ui/useToast";
+import { useEscapeDismiss } from "../../hooks/useEscapeDismiss";
 import { requestTableHelp, sendOrderRound } from "../../services/orderService";
 
 export type CartLine = {
@@ -189,6 +190,8 @@ export const CartSheet = ({
     setConfirmSendOpen(false);
     setEntered(false);
   };
+
+  useEscapeDismiss(open, beginClose);
 
   useEffect(() => {
     confirmHelpOpenRef.current = confirmHelpOpen;

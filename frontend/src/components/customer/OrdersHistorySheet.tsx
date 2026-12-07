@@ -11,6 +11,7 @@ import { formatAppTime } from "../../utils/dateTime";
 import { ConfirmModal } from "../ui/ConfirmModal";
 import { useCenterModalMotion } from "../ui/useCenterModalMotion";
 import { useToast } from "../ui/useToast";
+import { useEscapeDismiss } from "../../hooks/useEscapeDismiss";
 import type { CartLine } from "./CartSheet";
 
 export type OrderStatus = CustomerOrderStatus;
@@ -74,6 +75,8 @@ export const OrdersHistorySheet = ({
     setConfirmBillOpen(false);
     onClose();
   };
+
+  useEscapeDismiss(open, beginClose);
 
   if (!open && confirmBillOpen) {
     setConfirmBillOpen(false);

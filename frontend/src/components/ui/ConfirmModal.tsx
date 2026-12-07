@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from "react";
+import { type ReactNode } from "react";
+import { useEscapeDismiss } from "../../hooks/useEscapeDismiss";
 import { useCenterModalMotion } from "./useCenterModalMotion";
 
 export type ConfirmModalTone = "cacao" | "terracotta" | "purple";
@@ -49,16 +50,7 @@ export const ConfirmModal = ({
 }: ConfirmModalProps) => {
   const { mounted, entering, handleAnimationEnd } = useCenterModalMotion(open);
 
-  useEffect(() => {
-    if (!mounted) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onCancel();
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [mounted, onCancel]);
+  useEscapeDismiss(open, onCancel);
 
   if (!mounted) return null;
 

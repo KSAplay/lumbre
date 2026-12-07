@@ -1,5 +1,6 @@
-import { type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { useEscapeDismiss } from "../../hooks/useEscapeDismiss";
 import { useCenterModalMotion } from "../ui/useCenterModalMotion";
 
 type AdminDialogProps = {
@@ -28,6 +29,33 @@ export const AdminDialog = ({
   maxHeightClass = "max-h-[min(90dvh,720px)]",
 }: AdminDialogProps) => {
   const { mounted, entering, handleAnimationEnd } = useCenterModalMotion(open);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEscapeDismiss(open, onClose);
+
+  useEffect(() => {
+    if (!open) return;
+    panelRef.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  /** El visor PDF se queda el foco; se devuelve al diálogo para que Escape llegue a la página. */
+  useEffect(() => {
+    if (!open) return;
+
+    const onBlur = () => {
+      window.setTimeout(() => {
+        const active = document.activeElement;
+        const panel = panelRef.current;
+        if (!(active instanceof HTMLIFrameElement) || !panel?.contains(active)) {
+          return;
+        }
+        panel.focus({ preventScroll: true });
+      }, 0);
+    };
+
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, [open]);
 
   if (!mounted) return null;
 
@@ -46,10 +74,12 @@ export const AdminDialog = ({
       />
 
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="admin-dialog-title"
-        className={`relative z-10 flex w-full flex-col overflow-hidden rounded-[14px] bg-canvas-white shadow-lg ${maxHeightClass} ${maxWidthClass} ${
+        className={`relative z-10 flex w-full flex-col overflow-hidden rounded-[14px] bg-canvas-white shadow-lg outline-none ${maxHeightClass} ${maxWidthClass} ${
           entering ? "animate-admin-dialog-in" : "animate-admin-dialog-out"
         }`}
         onAnimationEnd={handleAnimationEnd}
