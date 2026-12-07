@@ -59,6 +59,7 @@ const ACTION_NEXT_STATUS: Record<TablePanelActionKey, TableStatus> = {
   bill: "cuenta",
   paid: "limpiando",
   ready: "libre",
+  release: "libre",
 };
 
 const ZONE_TABS: { id: ZoneId; label: string }[] = [
@@ -271,7 +272,12 @@ export const ReceptionDashboardView = () => {
     if (action === "seat" || action === "arrive") {
       nextGuests = table.guestCount > 0 ? table.guestCount : table.capacity;
     }
-    if (action === "cancel-res" || action === "ready" || action === "paid") {
+    if (
+      action === "cancel-res" ||
+      action === "ready" ||
+      action === "paid" ||
+      action === "release"
+    ) {
       nextGuests = 0;
     }
     if (action === "reserve" && nextGuests <= 0) {

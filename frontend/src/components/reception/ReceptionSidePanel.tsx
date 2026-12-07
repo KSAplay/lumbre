@@ -14,6 +14,7 @@ import {
   Sparkles,
   Square,
   Trash2,
+  Undo2,
   Users,
   UtensilsCrossed,
   X,
@@ -76,7 +77,8 @@ export type TablePanelActionKey =
   | "cancel-res"
   | "bill"
   | "paid"
-  | "ready";
+  | "ready"
+  | "release";
 
 type PanelAction = {
   key: TablePanelActionKey;
@@ -572,7 +574,10 @@ const TableDetail = ({
 }) => {
   const [qrConfirmOpen, setQrConfirmOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
+  const [releaseConfirmOpen, setReleaseConfirmOpen] = useState(false);
   const actions = actionsForStatus(table.status);
+  /** Ocupación recién sentada: aún no hay comanda, así que se puede deshacer. */
+  const canReleaseSeating = table.status === "decidiendo";
   const guestsEditable = canEditGuests(table.status);
   const showElapsed = statusShowsElapsed(table.status);
   const elapsed = elapsedSecondsSince(table.statusChangedAt, nowMs);
@@ -697,6 +702,18 @@ const TableDetail = ({
             <QrCode className="size-4" />
             Generar QR
           </button>
+
+          {canReleaseSeating && (
+            <button
+              type="button"
+              disabled={actionBusy}
+              onClick={() => setReleaseConfirmOpen(true)}
+              className={`${ACTION_BTN} bg-canvas-white text-toast-red ring-1 ring-slate-50 hover:bg-toast-red-soft`}
+            >
+              <Undo2 className="size-4" />
+              Liberar mesa
+            </button>
+          )}
         </div>
       )}
 
@@ -719,6 +736,21 @@ const TableDetail = ({
         open={qrOpen}
         tableNumber={table.number}
         onClose={() => setQrOpen(false)}
+      />
+
+      <ConfirmModal
+        open={releaseConfirmOpen}
+        tone="terracotta"
+        icon={<Undo2 className="size-8" strokeWidth={2} />}
+        title={`¿Liberar la ${formatTableLabel(table.number)}?`}
+        description="La mesa volverá a estar libre y los comensales perderán el acceso a la carta. Úsalo si se sentaron en la mesa equivocada."
+        confirmLabel="Liberar"
+        cancelLabel="Cancelar"
+        onCancel={() => setReleaseConfirmOpen(false)}
+        onConfirm={() => {
+          setReleaseConfirmOpen(false);
+          onTableAction(table.id, "release");
+        }}
       />
 
       {editMode && (
