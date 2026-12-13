@@ -31,7 +31,6 @@ const notificationSchema = new Schema(
       enum: KITCHEN_ALERT_TYPES,
       default: undefined,
     },
-    roundId: { type: String, trim: true, default: undefined },
   },
   { timestamps: true },
 );

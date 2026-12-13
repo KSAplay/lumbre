@@ -13,7 +13,7 @@ import {
 import { mediaUrl } from "../../config/api";
 import { TABLE_STATUS_DOT } from "../../constants/tableStatus";
 import { formatTableLabel } from "../../utils/formatTableLabel";
-import { getMenu } from "../../services/orderService";
+import { getMenu, orderableDishes } from "../../services/orderService";
 import { sendManualOrder } from "../../services/waiterService";
 import { SOCKET_EVENTS } from "../../services/socketEvents";
 import { useSocketRefresh } from "../../hooks/useSocketRefresh";
@@ -36,8 +36,6 @@ type ManualOrderPanelProps = {
   tablesLoading?: boolean;
   selectedTableId: string | null;
   onSelectTable: (tableId: string) => void;
-  /** Se llama cuando el servidor acepta la comanda */
-  onOrderSent: (tableId: string) => void;
 };
 
 type SelectedCategory = CategoryId | "ALL";
@@ -57,7 +55,6 @@ export const ManualOrderPanel = ({
   tablesLoading = false,
   selectedTableId,
   onSelectTable,
-  onOrderSent,
 }: ManualOrderPanelProps) => {
   const { showToast } = useToast();
   const [categories, setCategories] = useState<Category[]>([]);
@@ -89,7 +86,7 @@ export const ManualOrderPanel = ({
         const data = await getMenu();
         if (cancelled) return;
         setCategories(data.categories);
-        setDishes(data.dishes.filter((dish) => dish.isAvailable));
+        setDishes(orderableDishes(data));
       } catch {
         if (!cancelled) setMenuError(true);
       } finally {
@@ -107,7 +104,7 @@ export const ManualOrderPanel = ({
     try {
       const data = await getMenu();
       setCategories(data.categories);
-      setDishes(data.dishes.filter((dish) => dish.isAvailable));
+      setDishes(orderableDishes(data));
       setMenuError(false);
     } catch {
       /* el siguiente evento reintenta */
@@ -157,16 +154,13 @@ export const ManualOrderPanel = ({
     const tableLabel = tableLabelOf(selectedTable);
     try {
       await sendManualOrder(selectedTable.id, {
-        tableId: selectedTable.id,
         tableLabel,
         note: note.trim() || undefined,
         items: lines,
-        sentAt: new Date().toISOString(),
       });
       setLines([]);
       setNote("");
       setNoteOpen(false);
-      onOrderSent(selectedTable.id);
       showToast({
         message: `Comanda enviada a cocina · ${tableLabel}`,
         icon: <SendHorizontal className="size-4" strokeWidth={2.5} />,
@@ -451,7 +445,7 @@ const CompactDishRow = ({
           as="h3"
           className="text-[13px] font-bold text-text-main"
         />
-        <p className="text-[13px] font-black text-text-muted">
+        <p className="text-[13px] font-black text-text-main">
           {formatPrice(dish.price)}
         </p>
       </div>

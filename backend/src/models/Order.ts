@@ -28,11 +28,6 @@ export type KitchenAlertType = (typeof KITCHEN_ALERT_TYPES)[number];
  */
 const orderItemSchema = new Schema(
   {
-    menuItem: {
-      type: Schema.Types.ObjectId,
-      ref: "MenuItem",
-      default: undefined,
-    },
     /** Copia del `code` de MenuItem al crear la línea. */
     dishCode: { type: Number, required: true, min: 1 },
     name: { type: String, required: true, trim: true },
@@ -51,7 +46,8 @@ const orderItemSchema = new Schema(
  */
 const orderSchema = new Schema(
   {
-    number: { type: Number, required: true, min: 1 },
+    /** Correlativo de la ronda; el índice único evita repetirlo con peticiones simultáneas. */
+    number: { type: Number, required: true, min: 1, unique: true },
     tableId: { type: String, required: true, trim: true, index: true },
     tableLabel: { type: String, required: true, trim: true },
     tableNumber: { type: Number, required: true, min: 1 },

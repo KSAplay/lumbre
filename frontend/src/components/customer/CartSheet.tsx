@@ -21,6 +21,8 @@ import {
 import { ConfirmModal } from "../ui/ConfirmModal";
 import { MarqueeText } from "../ui/MarqueeText";
 import { useToast } from "../ui/useToast";
+import { ApiError } from "../../config/api";
+import { useCooldown } from "../../hooks/useCooldown";
 import { useEscapeDismiss } from "../../hooks/useEscapeDismiss";
 import { requestTableHelp, sendOrderRound } from "../../services/orderService";
 
@@ -31,14 +33,6 @@ export type CartLine = {
   price: number;
 };
 
-export type SentOrderPayload = {
-  tableId: string;
-  tableLabel: string;
-  note?: string;
-  items: CartLine[];
-  sentAt: Date;
-};
-
 type CartSheetProps = {
   open: boolean;
   onClose: () => void;
@@ -47,7 +41,11 @@ type CartSheetProps = {
   items: CartLine[];
   onAddItem: (dishId: number) => void;
   onRemoveItem: (dishId: number) => void;
-  onOrderSent: (payload: SentOrderPayload) => void;
+  onOrderSent: () => void;
+  /** Marca de tiempo (ms) hasta la que no se puede volver a pedir ayuda; `null` si ya se puede. */
+  helpRetryAt: number | null;
+  /** Se llama con la nueva marca de tiempo cuando el servidor acepta el aviso. */
+  onHelpRequested: (retryAt: number) => void;
   registerBackHandler?: (handler: (() => boolean) | null) => void;
 };
 
@@ -74,6 +72,8 @@ export const CartSheet = ({
   onAddItem,
   onRemoveItem,
   onOrderSent,
+  helpRetryAt,
+  onHelpRequested,
   registerBackHandler,
 }: CartSheetProps) => {
   const { showToast } = useToast();
@@ -87,7 +87,7 @@ export const CartSheet = ({
   const [keyboardOffset, setKeyboardOffset] = useState(0);
   const [confirmHelpOpen, setConfirmHelpOpen] = useState(false);
   const [confirmSendOpen, setConfirmSendOpen] = useState(false);
-  const [helpRequested, setHelpRequested] = useState(false);
+  const helpRequested = useCooldown(helpRetryAt);
   const [helpLoading, setHelpLoading] = useState(false);
   const [sendLoading, setSendLoading] = useState(false);
 
@@ -303,18 +303,21 @@ export const CartSheet = ({
     setHelpLoading(true);
 
     try {
-      await requestTableHelp(tableId, { tableId, tableLabel });
+      const { retryAt } = await requestTableHelp(tableId);
 
-      setHelpRequested(true);
+      onHelpRequested(new Date(retryAt).getTime());
       showToast({
         message: "Hemos avisado al equipo de sala",
         icon: <ConciergeBell className="size-4" strokeWidth={2.5} />,
         tone: "cacao",
       });
-    } catch {
+    } catch (err) {
       showToast({
-        message: "No se pudo avisar al camarero. Inténtalo de nuevo.",
-        tone: "red",
+        message:
+          err instanceof ApiError && err.status === 429
+            ? err.message
+            : "No se pudo avisar al camarero. Inténtalo de nuevo.",
+        tone: err instanceof ApiError && err.status === 429 ? "cacao" : "red",
       });
     } finally {
       setHelpLoading(false);
@@ -326,34 +329,23 @@ export const CartSheet = ({
     setConfirmSendOpen(false);
     setSendLoading(true);
 
-    const sentAt = new Date();
-    const payload: SentOrderPayload = {
-      tableId,
-      tableLabel,
-      note: note.trim() || undefined,
-      items: items.map((item) => ({
-        dishId: item.dishId,
-        name: item.name,
-        quantity: item.quantity,
-        price: item.price,
-      })),
-      sentAt,
-    };
-
     try {
       await sendOrderRound(tableId, {
-        tableId,
         tableLabel,
-        note: payload.note,
-        items: payload.items,
-        sentAt: sentAt.toISOString(),
+        note: note.trim() || undefined,
+        items: items.map((item) => ({
+          dishId: item.dishId,
+          name: item.name,
+          quantity: item.quantity,
+          price: item.price,
+        })),
       });
 
       setNote("");
       setNoteReady(false);
       setNoteVisible(false);
       setSendLoading(false);
-      onOrderSent(payload);
+      onOrderSent();
       beginClose();
       showToast({
         message: "Tu pedido se ha enviado a cocina",

@@ -3,15 +3,18 @@ import { Notification } from "../models/Notification.js";
 import { HttpError } from "../utils/httpError.js";
 import { SOCKET_EVENTS, SOCKET_ROOMS } from "../sockets/events.js";
 import { emitTo } from "../sockets/io.js";
+import { startOfDay } from "../utils/salesStats.js";
 
 /**
- * Lista avisos del camarero (más recientes primero).
+ * Lista los avisos del camarero del día en curso (más recientes primero).
  */
 export async function listNotifications(
   _req: Request,
   res: Response,
 ): Promise<void> {
-  const notifications = await Notification.find()
+  const notifications = await Notification.find({
+    createdAt: { $gte: startOfDay() },
+  })
     .sort({ createdAt: -1 })
     .limit(100)
     .lean();
@@ -28,7 +31,6 @@ export async function listNotifications(
       ).toISOString(),
       read: Boolean(n.read),
       ...(n.kitchenAlert ? { kitchenAlert: n.kitchenAlert } : {}),
-      ...(n.roundId ? { roundId: n.roundId } : {}),
     })),
   });
 }

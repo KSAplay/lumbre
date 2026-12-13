@@ -6,21 +6,21 @@ import {
   CUSTOMER_ORDER_STATUS_TEXT,
   type CustomerOrderStatus,
 } from "../../constants/orderStatus";
+import { ApiError } from "../../config/api";
+import { useCooldown } from "../../hooks/useCooldown";
 import { requestTableBill } from "../../services/orderService";
-import { formatAppTime } from "../../utils/dateTime";
+import { formatAppTime, useUse12HourClock } from "../../utils/dateTime";
 import { ConfirmModal } from "../ui/ConfirmModal";
 import { useCenterModalMotion } from "../ui/useCenterModalMotion";
 import { useToast } from "../ui/useToast";
 import { useEscapeDismiss } from "../../hooks/useEscapeDismiss";
 import type { CartLine } from "./CartSheet";
 
-export type OrderStatus = CustomerOrderStatus;
-
 export type SentOrder = {
   id: string;
   number: number;
   sentAt: Date;
-  status: OrderStatus;
+  status: CustomerOrderStatus;
   items: CartLine[];
   note?: string;
 };
@@ -30,7 +30,10 @@ type OrdersHistorySheetProps = {
   onClose: () => void;
   orders: SentOrder[];
   tableId: string;
-  tableLabel: string;
+  /** Marca de tiempo (ms) hasta la que no se puede volver a pedir la cuenta; `null` si ya se puede. */
+  billRetryAt: number | null;
+  /** Se llama con la nueva marca de tiempo cuando el servidor acepta la petición. */
+  onBillRequested: (retryAt: number) => void;
   registerBackHandler?: (handler: (() => boolean) | null) => void;
 };
 
@@ -45,13 +48,15 @@ export const OrdersHistorySheet = ({
   onClose,
   orders,
   tableId,
-  tableLabel,
+  billRetryAt,
+  onBillRequested,
   registerBackHandler,
 }: OrdersHistorySheetProps) => {
+  useUse12HourClock();
   const { showToast } = useToast();
   const { mounted, entering, handleAnimationEnd } = useCenterModalMotion(open);
   const [confirmBillOpen, setConfirmBillOpen] = useState(false);
-  const [billRequested, setBillRequested] = useState(false);
+  const billRequested = useCooldown(billRetryAt);
   const [billLoading, setBillLoading] = useState(false);
 
   const totalAcumulado = orders.reduce(
@@ -118,18 +123,21 @@ export const OrdersHistorySheet = ({
     setBillLoading(true);
 
     try {
-      await requestTableBill(tableId, { tableId, tableLabel });
+      const { retryAt } = await requestTableBill(tableId);
 
-      setBillRequested(true);
+      onBillRequested(new Date(retryAt).getTime());
       showToast({
         message: "Cuenta solicitada. Enseguida te atendemos.",
         icon: <ConciergeBell className="size-4" strokeWidth={2.5} />,
         tone: "purple",
       });
-    } catch {
+    } catch (err) {
       showToast({
-        message: "No se pudo solicitar la cuenta. Inténtalo de nuevo.",
-        tone: "red",
+        message:
+          err instanceof ApiError && err.status === 429
+            ? err.message
+            : "No se pudo solicitar la cuenta. Inténtalo de nuevo.",
+        tone: err instanceof ApiError && err.status === 429 ? "purple" : "red",
       });
     } finally {
       setBillLoading(false);

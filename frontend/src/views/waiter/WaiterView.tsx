@@ -8,7 +8,6 @@ import {
   ClipboardX,
   LayoutGrid,
   Lock,
-  LogOut,
   UtensilsCrossed,
   X,
 } from "lucide-react";
@@ -49,6 +48,7 @@ import type {
   WaiterTab,
   WaiterTableAction,
 } from "../../types/waiter";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 
 type NotificationFilter = "all" | "unread";
 
@@ -74,6 +74,7 @@ const WAITER_EVENTS = [
 ] as const;
 
 export const WaiterView = () => {
+  useDocumentTitle("Camarero");
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [tab, setTab] = useState<WaiterTab>("orders");
@@ -259,12 +260,10 @@ export const WaiterView = () => {
     setBusyOrderId(orderId);
     try {
       await confirmOrder(orderId, {
-        tableId: order.tableId,
         items: order.items,
         note: order.note,
       });
       startLeaving(orderId);
-      applyTableStatus(order.tableId, "esperando");
       markTableOrderNotificationsRead(order.tableId);
       showToast({
         message: `Ronda enviada a cocina · ${order.tableLabel}`,
@@ -287,7 +286,7 @@ export const WaiterView = () => {
     if (!order || busyOrderId) return;
     setBusyOrderId(order.id);
     try {
-      await rejectOrder(order.id, { tableId: order.tableId });
+      await rejectOrder(order.id);
       startLeaving(order.id);
       markTableOrderNotificationsRead(order.tableId);
       showToast({
@@ -341,10 +340,6 @@ export const WaiterView = () => {
 
   const handleCloseSheet = useCallback(() => setSheetTableId(null), []);
 
-  const handleManualOrderSent = (tableId: string) => {
-    applyTableStatus(tableId, "esperando");
-  };
-
   const handleOpenNotification = (notification: WaiterNotification) => {
     if (!notification.read) {
       setNotifications((prev) =>
@@ -374,22 +369,6 @@ export const WaiterView = () => {
       id: "lock",
       label: "Bloquear Pantalla",
       icon: Lock,
-      onSelect: () => {
-        clearStaffToken();
-        navigate("/login");
-      },
-    },
-    {
-      id: "end-shift",
-      label: "Finalizar Turno",
-      icon: LogOut,
-      tone: "danger",
-      confirm: {
-        title: "¿Finalizar turno?",
-        description:
-          "Se cerrará tu turno de sala y volverás al inicio de sesión.",
-        confirmLabel: "Finalizar",
-      },
       onSelect: () => {
         clearStaffToken();
         navigate("/login");
@@ -506,7 +485,6 @@ export const WaiterView = () => {
             tablesLoading={dataLoading}
             selectedTableId={effectiveManualTableId}
             onSelectTable={setManualTableId}
-            onOrderSent={handleManualOrderSent}
           />
         )}
       </div>

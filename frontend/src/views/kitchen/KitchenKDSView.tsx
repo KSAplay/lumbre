@@ -16,7 +16,7 @@ import { LoadErrorState } from "../../components/ui/LoadErrorState";
 import { StaffShell } from "../../components/ui/StaffShell";
 import { UserMenu, type UserMenuItem } from "../../components/ui/UserMenu";
 import { useToast } from "../../components/ui/useToast";
-import { clearStaffToken } from "../../config/api";
+import { ApiError, clearStaffToken } from "../../config/api";
 import { useSocketRefresh } from "../../hooks/useSocketRefresh";
 import { KITCHEN_ALERTS } from "../../constants/kitchenAlerts";
 import {
@@ -32,6 +32,7 @@ import {
 } from "../../services/socketClient";
 import { SOCKET_EVENTS } from "../../services/socketEvents";
 import type { KitchenAlertType, KitchenTicket } from "../../types/kitchen";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 
 type KdsTab = "pending" | "completed";
 
@@ -46,7 +47,23 @@ const KITCHEN_EVENTS = [
   SOCKET_EVENTS.ORDER_ALERT,
 ] as const;
 
+/**
+ * Indica si la comanda se terminó en el mismo día civil local que `nowMs`.
+ */
+function isCompletedToday(ticket: KitchenTicket, nowMs: number): boolean {
+  const completedAt = ticket.completedAt;
+  if (!completedAt) return false;
+
+  const now = new Date(nowMs);
+  return (
+    completedAt.getFullYear() === now.getFullYear() &&
+    completedAt.getMonth() === now.getMonth() &&
+    completedAt.getDate() === now.getDate()
+  );
+}
+
 export const KitchenKDSView = () => {
+  useDocumentTitle("Cocina");
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [tab, setTab] = useState<KdsTab>("pending");
@@ -198,9 +215,12 @@ export const KitchenKDSView = () => {
             (a, b) => a.sentAt.getTime() - b.sentAt.getTime(),
           ),
         );
-      } catch {
+      } catch (error) {
         showToast({
-          message: "No se pudo restaurar la comanda.",
+          message:
+            error instanceof ApiError && error.status === 409
+              ? error.message
+              : "No se pudo restaurar la comanda.",
           tone: "red",
         });
       }
@@ -246,7 +266,10 @@ export const KitchenKDSView = () => {
 
   const handleCloseAlerts = useCallback(() => setAlertModalOpen(false), []);
 
-  const visibleTickets = tab === "pending" ? tickets : completed;
+  const completedToday = completed.filter((ticket) =>
+    isCompletedToday(ticket, nowMs),
+  );
+  const visibleTickets = tab === "pending" ? tickets : completedToday;
 
   const userMenuItems: UserMenuItem[] = [
     {
@@ -295,7 +318,7 @@ export const KitchenKDSView = () => {
             {TABS.map((item) => {
               const active = tab === item.id;
               const count =
-                item.id === "pending" ? tickets.length : completed.length;
+                item.id === "pending" ? tickets.length : completedToday.length;
 
               return (
                 <button
@@ -394,7 +417,7 @@ export const KitchenKDSView = () => {
                 <p className="mt-1.5 max-w-sm text-base text-text-muted">
                   {tab === "pending"
                     ? "Las nuevas rondas aparecerán aquí en orden de llegada."
-                    : "Las comandas confirmadas se guardan en esta pestaña."}
+                    : "Aquí solo se muestran las comandas terminadas hoy."}
                 </p>
               </div>
             }

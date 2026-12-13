@@ -7,7 +7,6 @@ import type {
 import { apiRequest } from "../config/api";
 
 export type ConfirmOrderBody = {
-  tableId: string;
   items: WaiterOrderLine[];
   note?: string;
 };
@@ -18,11 +17,6 @@ export type ConfirmOrderResponse = {
   message: string;
 };
 
-export type RejectOrderBody = {
-  tableId: string;
-  reason?: string;
-};
-
 export type RejectOrderResponse = {
   ok: boolean;
   status: "cancelado";
@@ -30,11 +24,9 @@ export type RejectOrderResponse = {
 };
 
 export type ManualOrderBody = {
-  tableId: string;
   tableLabel: string;
   note?: string;
   items: WaiterOrderLine[];
-  sentAt: string;
 };
 
 export type ManualOrderResponse = {
@@ -72,7 +64,6 @@ type NotificationApi = {
   createdAt: string;
   read: boolean;
   kitchenAlert?: KitchenAlertType;
-  roundId?: string;
 };
 
 /**
@@ -91,7 +82,7 @@ export async function getPendingOrders(): Promise<PendingOrdersResponse> {
       tableLabel: order.tableLabel,
       sentAt: new Date(order.sentAt),
       note: order.note,
-      items: order.items.map((item) => ({ ...item })),
+      items: order.items,
     }))
     .sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime());
 
@@ -147,11 +138,9 @@ export async function confirmOrder(
  */
 export async function rejectOrder(
   orderId: string,
-  body: RejectOrderBody,
 ): Promise<RejectOrderResponse> {
   return apiRequest<RejectOrderResponse>(`/rondas/${orderId}/rechazar`, {
     method: "POST",
-    body: JSON.stringify(body),
   });
 }
 

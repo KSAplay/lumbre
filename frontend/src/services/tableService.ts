@@ -8,6 +8,8 @@ import { apiRequest } from "../config/api";
 export type UpdateTableStatusBody = {
   status: TableStatus;
   guestCount?: number;
+  /** Obligatoria cuando `status` es `reservada`. */
+  reservation?: { guestName: string; time: string };
 };
 
 export type UpdateTableStatusResponse = {
@@ -20,25 +22,11 @@ export type FloorPlanResponse = {
   walls: FloorWallData[];
 };
 
-type FloorPlanApi = {
-  tables: Array<
-    Omit<TableNodeData, "statusChangedAt"> & { statusChangedAt: number }
-  >;
-  walls: FloorWallData[];
-};
-
 /**
  * Carga el plano de sala (mesas + muros) desde Mongo.
  */
 export async function getFloorPlan(): Promise<FloorPlanResponse> {
-  const data = await apiRequest<FloorPlanApi>("/plano");
-  return {
-    tables: data.tables.map((t) => ({
-      ...t,
-      statusChangedAt: t.statusChangedAt,
-    })),
-    walls: data.walls,
-  };
+  return apiRequest<FloorPlanResponse>("/plano");
 }
 
 /**
