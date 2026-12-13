@@ -1,4 +1,15 @@
+import { randomBytes } from "node:crypto";
 import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
+import { ZONE_SLUGS } from "./Zone.js";
+
+/**
+ * Genera el token secreto que acompaña al QR de una mesa.
+ *
+ * @returns Cadena aleatoria de 22 caracteres (base64url).
+ */
+export function generateQrToken(): string {
+  return randomBytes(16).toString("base64url");
+}
 
 /** Formas visuales de mesa (opciones de UI al crear/editar en el plano). */
 export const TABLE_SHAPES = ["square", "circle", "rectangle"] as const;
@@ -42,7 +53,7 @@ const tableReservationSchema = new Schema(
 /**
  * Mesa del plano. Documentos creados/editados desde recepción (modo edición).
  * `_id` es el código de sala (`I01`, `T03`, …); `number` es el visible en sala/QR.
- * `zone` guarda el `slug` de un documento `Zone` existente.
+ * `zone` guarda el `slug` de una de las zonas fijas ({@link ZONE_SLUGS}).
  */
 const tableSchema = new Schema(
   {
@@ -59,6 +70,7 @@ const tableSchema = new Schema(
       required: true,
       trim: true,
       lowercase: true,
+      enum: ZONE_SLUGS,
       index: true,
     },
     position: { type: tablePositionSchema, required: true },
@@ -75,6 +87,11 @@ const tableSchema = new Schema(
     currentSessionId: { type: String, trim: true, default: undefined },
     helpRequestedAt: { type: Date, default: undefined },
     billRequestedAt: { type: Date, default: undefined },
+    /**
+     * Secreto incluido en la URL del QR (`/mesa/N?t=…`). Es fijo por mesa: el QR
+     * impreso sigue valiendo entre visitas. Solo se expone al rol `recepcion`.
+     */
+    qrToken: { type: String, required: true, default: generateQrToken },
   },
   { timestamps: true },
 );

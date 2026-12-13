@@ -25,10 +25,11 @@ export function connectStaff(): void {
  * (número visible o id del plano).
  *
  * @param tableId - Identificador que trae la URL de la carta.
+ * @param qrToken - Token del QR de la mesa (`?t=` de la URL).
  */
-export function connectTable(tableId: string): void {
+export function connectTable(tableId: string, qrToken: string): void {
   if (!tableId) return;
-  openSocket({ tableId }, `table:${tableId}`);
+  openSocket({ tableId, qrToken }, `table:${tableId}:${qrToken}`);
 }
 
 /** Cierra el socket y olvida la sesión de tiempo real. */
@@ -71,7 +72,7 @@ export function onSocketReconnect(handler: Listener): () => void {
 }
 
 function openSocket(
-  auth: { token: string } | { tableId: string },
+  auth: { token: string } | { tableId: string; qrToken: string },
   key: string,
 ): void {
   if (socket && socketKey === key) return;

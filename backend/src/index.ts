@@ -3,6 +3,7 @@ import { createApp } from "./app.js";
 import { connectDB } from "./config/db.js";
 import { env } from "./config/env.js";
 import { registerSockets } from "./sockets/index.js";
+import { ensureTableQrTokens } from "./utils/tableQr.js";
 
 /**
  * Arranca el backend: conecta a MongoDB, asocia Express a un servidor HTTP
@@ -16,6 +17,9 @@ import { registerSockets } from "./sockets/index.js";
 async function main(): Promise<void> {
   /** Conecta a MongoDB. */
   await connectDB();
+
+  /** Da token de QR a las mesas creadas antes de que existiera. */
+  await ensureTableQrTokens();
 
   /** Crea la aplicación Express. */
   const app = createApp();

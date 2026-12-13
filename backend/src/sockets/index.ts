@@ -2,15 +2,18 @@ import type { Server as HttpServer } from "node:http";
 import { Server } from "socket.io";
 import { STAFF_ROLES, type StaffRole } from "../models/Staff.js";
 import { Table } from "../models/Table.js";
+import { findActiveStaffRole } from "../middleware/auth.middleware.js";
 import { verifyStaffToken } from "../utils/jwt.js";
-import { SOCKET_ROOMS } from "./events.js";
+import { isTableTokenValid } from "../utils/tableQr.js";
+import { SOCKET_ROOMS, tableRoom } from "./events.js";
 import { setIO } from "./io.js";
 
 /**
  * Engancha Socket.io al mismo puerto que Express.
  *
  * Staff entra con el JWT del login. El cliente de mesa entra con el id de la
- * URL (`/mesa/:tableId`), que puede ser el `_id` del plano o el número visible.
+ * URL (`/mesa/:tableId`), que puede ser el `_id` del plano o el número visible,
+ * y con el token del QR de esa mesa.
  *
  * @param httpServer - Servidor creado con `createServer(app)`.
  */
@@ -32,7 +35,7 @@ export function registerSockets(httpServer: HttpServer): void {
     const role = socket.data.role as string | undefined;
     if (role === "cliente") {
       const tableId = socket.data.tableId as string;
-      void socket.join(`mesa:${tableId}`);
+      void socket.join(tableRoom(tableId));
       void socket.join(SOCKET_ROOMS.menu);
       return;
     }
@@ -49,9 +52,10 @@ export function registerSockets(httpServer: HttpServer): void {
 }
 
 /**
- * Admite JWT de personal o el identificador de mesa del cliente.
+ * Admite el JWT de un empleado activo, o el identificador de mesa del cliente
+ * junto con el token de su QR.
  *
- * @throws Error si no hay credencial válida o la mesa no existe.
+ * @throws Error si no hay credencial válida, el empleado está desactivado o la mesa no existe.
  */
 async function authorizeSocket(socket: {
   handshake: { auth?: unknown };
@@ -67,19 +71,25 @@ async function authorizeSocket(socket: {
       ? (auth as { tableId?: unknown }).tableId
       : undefined;
 
+  const qrToken =
+    auth && typeof auth === "object" && "qrToken" in auth
+      ? (auth as { qrToken?: unknown }).qrToken
+      : undefined;
+
   if (typeof token === "string" && token.trim()) {
     const payload = verifyStaffToken(token.trim());
-    if (!isStaffRole(payload.role)) {
-      throw new Error("Rol de personal no válido");
+    const role = await findActiveStaffRole(payload.sub);
+    if (!role || !isStaffRole(role)) {
+      throw new Error("Sesión no válida");
     }
-    socket.data.role = payload.role;
+    socket.data.role = role;
     socket.data.staffId = payload.sub;
     return;
   }
 
   if (typeof tableKey === "string" && tableKey.trim()) {
     const table = await findCustomerTable(tableKey.trim());
-    if (!table) {
+    if (!table || !isTableTokenValid(table.qrToken, qrToken)) {
       throw new Error("Mesa no válida");
     }
     socket.data.role = "cliente";

@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { Download, QrCode } from "lucide-react";
 import { buildTableQrPdf } from "../../utils/tableQrPdf";
 import { formatTableLabel } from "../../utils/formatTableLabel";
+import { buildTableMenuUrl } from "../../utils/tableMenuUrl";
 import { AdminDialog } from "../backoffice/AdminDialog";
 import { LoadErrorState } from "../ui/LoadErrorState";
 
 type TableQrModalProps = {
   open: boolean;
   tableNumber: number;
+  /** Token del QR de la mesa; sin él, el código no permite pedir. */
+  qrToken?: string | undefined;
   onClose: () => void;
 };
 
@@ -21,19 +24,13 @@ const DOWNLOAD_BUTTON =
   "flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-cacao-300 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cacao-400 active:scale-[0.98] aria-disabled:pointer-events-none aria-disabled:opacity-40";
 
 /**
- * Dirección que abre el QR de una mesa: la carta del cliente en este mismo origen.
- */
-function buildTableMenuUrl(tableNumber: number): string {
-  return `${window.location.origin}/mesa/${tableNumber}`;
-}
-
-/**
  * Muestra la tarjeta QR de una mesa en PDF y permite descargarla.
  * El PDF se genera cada vez que se abre el modal.
  */
 export const TableQrModal = ({
   open,
   tableNumber,
+  qrToken,
   onClose,
 }: TableQrModalProps) => {
   const [result, setResult] = useState<QrPdfResult | null>(null);
@@ -44,7 +41,7 @@ export const TableQrModal = ({
 
     let cancelled = false;
 
-    buildTableQrPdf(tableNumber, buildTableMenuUrl(tableNumber))
+    buildTableQrPdf(tableNumber, buildTableMenuUrl(tableNumber, qrToken))
       .then((blob) => {
         if (cancelled) return;
         if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
@@ -59,7 +56,7 @@ export const TableQrModal = ({
     return () => {
       cancelled = true;
     };
-  }, [open, tableNumber]);
+  }, [open, tableNumber, qrToken]);
 
   useEffect(
     () => () => {

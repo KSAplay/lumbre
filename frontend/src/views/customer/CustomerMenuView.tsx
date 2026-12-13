@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import {
   ImageOff,
   Lock,
@@ -9,6 +9,7 @@ import {
   Minimize,
   Minus,
   Plus,
+  QrCode,
   ReceiptText,
   Search,
   ShoppingBag,
@@ -18,7 +19,6 @@ import {
 import {
   CartSheet,
   type CartLine,
-  type SentOrderPayload,
 } from "../../components/customer/CartSheet";
 import {
   OrdersHistorySheet,
@@ -26,7 +26,7 @@ import {
 } from "../../components/customer/OrdersHistorySheet";
 import { ConfirmModal } from "../../components/ui/ConfirmModal";
 import { MarqueeText } from "../../components/ui/MarqueeText";
-import { mediaUrl } from "../../config/api";
+import { ApiError, mediaUrl } from "../../config/api";
 import { SOCKET_EVENTS } from "../../services/socketEvents";
 import {
   connectTable,
@@ -35,10 +35,14 @@ import {
 import { useSocketRefresh } from "../../hooks/useSocketRefresh";
 import {
   getMenu,
+  orderableDishes,
   getTableAccess,
   getTableRounds,
+  setTableToken,
+  type TableAccess,
 } from "../../services/orderService";
 import type { Category, CategoryId, Dish } from "../../types/menu";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 
 type SelectedCategory = CategoryId | "ALL";
 
@@ -79,6 +83,10 @@ function mapSentOrders(
   }));
 }
 
+/** Convierte la fecha ISO de una espera en marca de tiempo; `null` si no hay espera. */
+const retryAtToMs = (iso: string | null) =>
+  iso ? new Date(iso).getTime() : null;
+
 const toggleMenuFullscreen = async () => {
   try {
     if (document.fullscreenElement) {
@@ -93,6 +101,9 @@ const toggleMenuFullscreen = async () => {
 
 export const CustomerMenuView = () => {
   const { tableId } = useParams<{ tableId: string }>();
+  const [searchParams] = useSearchParams();
+  /** Token que trae el QR de la mesa (`?t=`); sin él no se puede pedir. */
+  const qrToken = searchParams.get("t") ?? "";
   const [selectedCategory, setSelectedCategory] =
     useState<SelectedCategory>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -101,6 +112,9 @@ export const CustomerMenuView = () => {
   const [menuLoading, setMenuLoading] = useState(true);
   const [menuError, setMenuError] = useState(false);
   const [menuLocked, setMenuLocked] = useState(false);
+  const [qrInvalid, setQrInvalid] = useState(false);
+  const [helpRetryAt, setHelpRetryAt] = useState<number | null>(null);
+  const [billRetryAt, setBillRetryAt] = useState<number | null>(null);
   const [cartItems, setCartItems] = useState<CartLine[]>([]);
   const [sentOrders, setSentOrders] = useState<SentOrder[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -120,7 +134,9 @@ export const CustomerMenuView = () => {
   const cartBackHandlerRef = useRef<(() => boolean) | null>(null);
   const ordersBackHandlerRef = useRef<(() => boolean) | null>(null);
 
-  const mesaLabel = `Mesa ${String(tableId ?? "01").padStart(2, "0")}`;
+  const tableNumber = String(tableId ?? "01").padStart(2, "0");
+  const mesaLabel = `Mesa ${tableNumber}`;
+  useDocumentTitle(`Carta | M-${tableNumber}`);
   const cartCount = cartItems.reduce((total, item) => total + item.quantity, 0);
 
   useEffect(() => {
@@ -142,6 +158,16 @@ export const CustomerMenuView = () => {
     };
   }, []);
 
+  /** Guarda cuándo podrá la mesa repetir el aviso de ayuda y la petición de cuenta. */
+  const applyRetryTimes = useCallback((access: TableAccess) => {
+    setHelpRetryAt(retryAtToMs(access.helpRetryAt));
+    setBillRetryAt(retryAtToMs(access.billRetryAt));
+  }, []);
+
+  useEffect(() => {
+    setTableToken(qrToken);
+  }, [qrToken]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -156,10 +182,11 @@ export const CustomerMenuView = () => {
           getTableAccess(tableId ?? ""),
         ]);
         if (cancelled) return;
+        applyRetryTimes(access);
         menuLockedRef.current = !access.available;
         setMenuLocked(!access.available);
         if (!access.available) return;
-        const available = menu.dishes.filter((dish) => dish.isAvailable);
+        const available = orderableDishes(menu);
         setDishes(available);
         setCategories(
           menu.categories.filter((category) =>
@@ -167,8 +194,15 @@ export const CustomerMenuView = () => {
           ),
         );
         setSentOrders(mapSentOrders(rounds));
-      } catch {
-        if (!cancelled) setMenuError(true);
+      } catch (error) {
+        if (cancelled) return;
+        if (error instanceof ApiError && error.status === 403) {
+          menuLockedRef.current = true;
+          setMenuLocked(true);
+          setQrInvalid(true);
+        } else {
+          setMenuError(true);
+        }
       } finally {
         if (!cancelled) setMenuLoading(false);
       }
@@ -178,12 +212,12 @@ export const CustomerMenuView = () => {
     return () => {
       cancelled = true;
     };
-  }, [tableId]);
+  }, [tableId, applyRetryTimes]);
 
   const refreshMenu = useCallback(async () => {
     try {
       const menu = await getMenu();
-      const available = menu.dishes.filter((dish) => dish.isAvailable);
+      const available = orderableDishes(menu);
       setDishes(available);
       setCategories(
         menu.categories.filter((category) =>
@@ -212,7 +246,9 @@ export const CustomerMenuView = () => {
   const refreshAccess = useCallback(async () => {
     if (!tableId) return;
     try {
-      const { available } = await getTableAccess(tableId);
+      const access = await getTableAccess(tableId);
+      applyRetryTimes(access);
+      const { available } = access;
       const wasLocked = menuLockedRef.current;
       if (available === !wasLocked) return;
 
@@ -231,13 +267,13 @@ export const CustomerMenuView = () => {
     } catch {
       /* el siguiente evento reintenta */
     }
-  }, [tableId, refreshMenu, refreshRounds]);
+  }, [tableId, applyRetryTimes, refreshMenu, refreshRounds]);
 
   useEffect(() => {
     if (!tableId) return;
-    connectTable(tableId);
+    connectTable(tableId, qrToken);
     return () => disconnectSocket();
-  }, [tableId]);
+  }, [tableId, qrToken]);
 
   useSocketRefresh(CUSTOMER_MENU_EVENTS, () => {
     void refreshMenu();
@@ -319,11 +355,9 @@ export const CustomerMenuView = () => {
     setIsOrdersOpen(false);
   };
 
-  const handleOrderSent = (payload: SentOrderPayload) => {
+  const handleOrderSent = () => {
     setCartItems([]);
-    if (payload.tableId === (tableId ?? "01")) {
-      void refreshRounds();
-    }
+    void refreshRounds();
   };
 
   const dismissLeaveConfirm = () => {
@@ -544,6 +578,12 @@ export const CustomerMenuView = () => {
             >
               {menuLoading ? (
                 <DishListSkeleton />
+              ) : qrInvalid ? (
+                <MenuEmptyState
+                  icon={QrCode}
+                  title="Escanea el código QR de tu mesa"
+                  description="Para ver la carta y pedir, usa el código QR que hay en tu mesa."
+                />
               ) : menuLocked ? (
                 <MenuEmptyState
                   icon={Lock}
@@ -655,6 +695,8 @@ export const CustomerMenuView = () => {
           onAddItem={increaseDish}
           onRemoveItem={removeDish}
           onOrderSent={handleOrderSent}
+          helpRetryAt={helpRetryAt}
+          onHelpRequested={setHelpRetryAt}
           registerBackHandler={registerCartBackHandler}
         />
 
@@ -663,7 +705,8 @@ export const CustomerMenuView = () => {
           onClose={handleOrdersClose}
           orders={sentOrders}
           tableId={tableId ?? "01"}
-          tableLabel={mesaLabel}
+          billRetryAt={billRetryAt}
+          onBillRequested={setBillRetryAt}
           registerBackHandler={registerOrdersBackHandler}
         />
 
@@ -748,15 +791,11 @@ const DishCard = ({
   quantity,
   onAdd,
   onRemove,
-  imageFallbackBg = "bg-canvas-muted",
-  imageFallbackIcon = "text-slate-100",
 }: {
   dish: Dish;
   quantity: number;
   onAdd: () => void;
   onRemove: () => void;
-  imageFallbackBg?: string;
-  imageFallbackIcon?: string;
 }) => {
   const [imageFailed, setImageFailed] = useState(!dish.imageUrl);
   const hasQuantity = quantity > 0;
@@ -766,10 +805,10 @@ const DishCard = ({
       {/* Imagen */}
       {imageFailed ? (
         <div
-          className={`flex h-full w-25 shrink-0 items-center justify-center ${imageFallbackBg}`}
+          className="flex h-full w-25 shrink-0 items-center justify-center bg-canvas-muted"
           aria-hidden
         >
-          <ImageOff className={`size-7 ${imageFallbackIcon}`} />
+          <ImageOff className="size-7 text-slate-100" />
         </div>
       ) : (
         <img
