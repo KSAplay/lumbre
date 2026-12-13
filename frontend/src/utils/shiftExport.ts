@@ -2,6 +2,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
 import type { ShiftDetail } from "../types/shift";
+import { formatAppDateTime } from "./dateTime";
 import { formatEuro } from "./money";
 
 function stamp(shift: ShiftDetail): string {
@@ -13,8 +14,8 @@ function stamp(shift: ShiftDetail): string {
 }
 
 function formatRange(shift: ShiftDetail): string {
-  const start = shift.startedAt.toLocaleString("es-ES");
-  const end = shift.endedAt.toLocaleString("es-ES");
+  const start = formatAppDateTime(shift.startedAt);
+  const end = formatAppDateTime(shift.endedAt);
   return `${start} — ${end}`;
 }
 
@@ -27,7 +28,7 @@ function formatRange(shift: ShiftDetail): string {
 function buildShiftPdf(shift: ShiftDetail): jsPDF {
   const doc = new jsPDF();
   doc.setFontSize(16);
-  doc.text("Cierre de turno — Lumbre", 14, 18);
+  doc.text(`Cierre de turno — ${shift.restaurantName}`, 14, 18);
   doc.setFontSize(11);
   doc.text(`Turno: ${formatRange(shift)}`, 14, 28);
   doc.text(`Cerrado por: ${shift.closedByName}`, 14, 35);
@@ -79,7 +80,7 @@ export function shiftPdfFileName(shift: ShiftDetail): string {
  */
 export function downloadShiftExcel(shift: ShiftDetail): void {
   const summary = [
-    ["Cierre de turno — Lumbre"],
+    [`Cierre de turno — ${shift.restaurantName}`],
     ["Turno", formatRange(shift)],
     ["Cerrado por", shift.closedByName],
     ["Total recaudado", shift.totalRevenue],

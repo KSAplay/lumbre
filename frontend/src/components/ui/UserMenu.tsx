@@ -3,7 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { User } from "lucide-react";
 import { getStaffSession, mediaUrl } from "../../config/api";
 import { STAFF_ROLE_TITLES } from "../../constants/staffRoles";
-import type { StaffRole } from "../../services/authService";
+import type { StaffRole } from "../../types/staff";
 import { ConfirmModal } from "./ConfirmModal";
 
 export type UserMenuItem = {
@@ -11,7 +11,7 @@ export type UserMenuItem = {
   label: string;
   icon: LucideIcon;
   onSelect: () => void;
-  /** "danger" pinta la opción en rojo (p. ej. finalizar turno) */
+  /** "danger" pinta la opción en rojo (p. ej. finalizar día) */
   tone?: "default" | "danger";
   /** Si existe, se pide confirmación antes de ejecutar `onSelect` */
   confirm?: {

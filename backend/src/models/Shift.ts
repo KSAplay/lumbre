@@ -11,7 +11,7 @@ const shiftProductSchema = new Schema(
 );
 
 /**
- * Cierre de turno ejecutado por recepción («Finalizar Turno»).
+ * Cierre de turno ejecutado por recepción («Finalizar Día»).
  * Guarda un snapshot de las cifras para que el historial no dependa
  * de cambios posteriores en carta o personal.
  */

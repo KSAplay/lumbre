@@ -7,6 +7,8 @@ export type ShiftProduct = {
 
 export type ShiftDetail = {
   id: string;
+  /** Nombre del restaurante vigente; titula las exportaciones del cierre. */
+  restaurantName: string;
   startedAt: Date;
   endedAt: Date;
   closedByName: string;

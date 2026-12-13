@@ -3,6 +3,7 @@ import type { ShiftDetail } from "../types/shift";
 
 type ShiftApi = {
   id: string;
+  restaurantName: string;
   startedAt: string;
   endedAt: string;
   closedByName: string;
@@ -21,6 +22,7 @@ type ShiftApi = {
 function mapShift(shift: ShiftApi): ShiftDetail {
   return {
     id: shift.id,
+    restaurantName: shift.restaurantName,
     startedAt: new Date(shift.startedAt),
     endedAt: new Date(shift.endedAt),
     closedByName: shift.closedByName,
@@ -33,13 +35,17 @@ function mapShift(shift: ShiftApi): ShiftDetail {
 }
 
 /**
- * Cierra el turno en curso (recepción). Persiste el snapshot de recaudación.
+ * Cierra el día en curso (recepción). Persiste el snapshot de recaudación.
  *
+ * @param pin - PIN del recepcionista de la sesión o de un administrador activo.
+ * @throws ApiError 403 si el PIN es incorrecto, 409 si queda alguna mesa sin liberar
+ * y 429 si hay demasiados intentos fallidos.
  * @throws Error si falla la red o el usuario no es recepción.
  */
-export async function closeShift(): Promise<ShiftDetail> {
+export async function closeShift(pin: string): Promise<ShiftDetail> {
   const data = await apiRequest<{ shift: ShiftApi }>("/turnos/cerrar", {
     method: "POST",
+    body: JSON.stringify({ pin }),
   });
   return mapShift(data.shift);
 }
