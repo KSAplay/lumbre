@@ -1,14 +1,13 @@
 /**
- * Base de la API Express.
- * El host es el de la página (localhost o la IP que muestra Vite con `--host`)
- * y el puerto es el del backend.
+ * Origen de la API y de Socket.io.
+ *
+ * En desarrollo apunta al backend en el puerto 3000 del mismo host (localhost
+ * o la IP de la red local que muestra Vite con `--host`). En producción el
+ * backend sirve también el frontend, así que la API comparte origen con la página.
  */
-const HOST =
-  typeof window !== "undefined" ? window.location.hostname : "localhost";
-const PORT = 3000;
-
-/** Origen de la API. */
-export const API_ORIGIN = `http://${HOST}:${PORT}`;
+export const API_ORIGIN = import.meta.env.DEV
+  ? `http://${window.location.hostname}:3000`
+  : window.location.origin;
 
 /** Base de la API. */
 export const API_BASE = `${API_ORIGIN}/api`;
