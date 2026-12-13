@@ -1,11 +1,12 @@
 import { apiFormRequest, apiRequest } from "../config/api";
+import type { CategoryColor } from "../constants/categoryColors";
 import type { AdminCategory } from "../types/admin";
 import type { Dish } from "../types/menu";
 
 export type DishPayload = {
   name: string;
-  description: string;
   price: number;
+  /** Slug de la categoría; vacío para dejar el plato sin categoría. */
   category: string;
   isAvailable?: boolean;
 };
@@ -27,28 +28,39 @@ export async function listAdminCategories(): Promise<AdminCategory[]> {
  *
  * @throws Error si el nombre choca o falla la red.
  */
-export async function createCategory(name: string): Promise<AdminCategory> {
+export async function createCategory(
+  name: string,
+  color: CategoryColor,
+): Promise<AdminCategory> {
   const data = await apiRequest<{ category: AdminCategory }>(
     "/menu/categorias",
     {
       method: "POST",
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ name, color }),
     },
   );
   return data.category;
 }
 
 /**
- * Actualiza nombre, orden o visibilidad de una categoría.
+ * Actualiza nombre, color, orden o visibilidad de una categoría.
  *
  * @throws Error si no existe o falla la red.
  */
 export async function updateCategory(
   slug: string,
-  payload: Partial<Pick<AdminCategory, "label" | "sortOrder" | "active">>,
+  payload: Partial<
+    Pick<AdminCategory, "label" | "color" | "sortOrder" | "active">
+  >,
 ): Promise<AdminCategory> {
-  const body: { name?: string; sortOrder?: number; active?: boolean } = {};
+  const body: {
+    name?: string;
+    color?: CategoryColor;
+    sortOrder?: number;
+    active?: boolean;
+  } = {};
   if (payload.label !== undefined) body.name = payload.label;
+  if (payload.color !== undefined) body.color = payload.color;
   if (payload.sortOrder !== undefined) body.sortOrder = payload.sortOrder;
   if (payload.active !== undefined) body.active = payload.active;
   const data = await apiRequest<{ category: AdminCategory }>(
@@ -59,6 +71,28 @@ export async function updateCategory(
     },
   );
   return data.category;
+}
+
+/**
+ * Elimina una categoría que no tiene platos.
+ *
+ * @throws Error si aún tiene platos, no existe o falla la red.
+ */
+export async function deleteCategory(slug: string): Promise<void> {
+  await apiRequest<{ ok: boolean }>(`/menu/categorias/${slug}`, {
+    method: "DELETE",
+  });
+}
+
+/**
+ * Elimina un plato de la carta junto con su foto.
+ *
+ * @throws Error si no existe o falla la red.
+ */
+export async function deleteDish(code: number): Promise<void> {
+  await apiRequest<{ ok: boolean }>(`/menu/platos/${code}`, {
+    method: "DELETE",
+  });
 }
 
 /**

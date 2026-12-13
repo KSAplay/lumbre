@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { NO_CATEGORY_COLOR } from "../../constants/categoryColors";
 import { mediaUrl } from "../../config/api";
+import { useObjectUrl } from "../../hooks/useObjectUrl";
 import {
   createDish,
   updateDish,
@@ -34,11 +36,9 @@ export const DishFormModal = ({
   onError,
 }: DishFormModalProps) => {
   const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [category, setCategory] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const formKey = open ? String(dish?.id ?? "new") : "";
   const [appliedKey, setAppliedKey] = useState("");
@@ -46,30 +46,24 @@ export const DishFormModal = ({
   if (formKey && formKey !== appliedKey) {
     setAppliedKey(formKey);
     setName(dish?.name ?? "");
-    setDescription(dish?.description ?? "");
     setPrice(dish ? String(dish.price) : "");
     setCategory(dish?.category ?? categories[0]?.id ?? "");
     setFile(null);
-    setPreview(dish?.imageUrl ? mediaUrl(dish.imageUrl) : null);
   }
 
   if (!open && appliedKey) {
     setAppliedKey("");
   }
 
-  useEffect(() => {
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+  const filePreview = useObjectUrl(file);
+  const preview =
+    filePreview ?? (dish?.imageUrl ? mediaUrl(dish.imageUrl) : null);
 
   const handleSubmit = async () => {
     const trimmedName = name.trim();
-    const trimmedDescription = description.trim();
     const parsedPrice = Number(price.replace(",", "."));
-    if (!trimmedName || !trimmedDescription || !category) {
-      onError("Completa nombre, descripción y categoría.");
+    if (!trimmedName) {
+      onError("Completa el nombre del plato.");
       return;
     }
     if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
@@ -81,7 +75,6 @@ export const DishFormModal = ({
     try {
       const payload = {
         name: trimmedName,
-        description: trimmedDescription,
         price: parsedPrice,
         category,
       };
@@ -142,17 +135,6 @@ export const DishFormModal = ({
             maxLength={80}
           />
         </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-semibold tracking-wide text-text-muted uppercase">
-            Descripción
-          </span>
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className={`${fieldClass} min-h-20 resize-y`}
-            maxLength={280}
-          />
-        </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1.5">
             <span className="text-[11px] font-semibold tracking-wide text-text-muted uppercase">
@@ -175,11 +157,18 @@ export const DishFormModal = ({
               ariaLabel="Categoría"
               value={category}
               onChange={setCategory}
-              options={categories.map((cat) => ({
-                value: cat.id,
-                label: cat.label,
-                pillSlug: cat.id,
-              }))}
+              options={[
+                {
+                  value: "",
+                  label: "Sin categoría",
+                  pillColor: NO_CATEGORY_COLOR,
+                },
+                ...categories.map((cat) => ({
+                  value: cat.id,
+                  label: cat.label,
+                  pillColor: cat.color,
+                })),
+              ]}
             />
           </div>
         </div>

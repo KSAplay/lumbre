@@ -2,15 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import { useEscapeDismiss } from "../../hooks/useEscapeDismiss";
-import { CategoryPill } from "./CategoryPill";
+import { Tag } from "../ui/Tag";
 
 /** Opción para el selector. */
 export type AdminSelectOption = {
   value: string;
   /** Texto para el atributo `aria-label` de la opción. */
   label: string;
-  /** Slug de la categoría para pintar como etiqueta. */
-  pillSlug?: string;
+  /** Clave de color de la categoría para pintar la opción como etiqueta. */
+  pillColor?: string;
 };
 
 /** Props para el componente `AdminSelect`. */
@@ -178,8 +178,8 @@ export const AdminSelect = ({
 
 /** Componente para renderizar la opción seleccionada. */
 const OptionFace = ({ option }: { option: AdminSelectOption }) => {
-  if (option.pillSlug) {
-    return <CategoryPill slug={option.pillSlug} label={option.label} />;
+  if (option.pillColor) {
+    return <Tag color={option.pillColor}>{option.label}</Tag>;
   }
   return <span className="truncate">{option.label}</span>;
 };

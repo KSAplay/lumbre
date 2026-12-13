@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Settings } from "lucide-react";
+import { Pencil, Plus, Settings, Trash2 } from "lucide-react";
+import { ConfirmModal } from "../ui/ConfirmModal";
 import { LoadErrorState } from "../ui/LoadErrorState";
-import { CategoryPill } from "./CategoryPill";
+import { CategoryFormModal } from "./CategoryFormModal";
+import { Tag } from "../ui/Tag";
 import {
-  createCategory,
+  deleteCategory,
   listAdminCategories,
   updateCategory,
 } from "../../services/menuAdminService";
@@ -12,12 +14,19 @@ import { setKitchenPin } from "../../services/staffService";
 import { SOCKET_EVENTS } from "../../services/socketEvents";
 import { useSocketRefresh } from "../../hooks/useSocketRefresh";
 import type { AdminCategory } from "../../types/admin";
+import { setUse12HourClock } from "../../utils/dateTime";
+
+const CLOCK_OPTIONS = [
+  { value: true, label: "12 horas", example: "9:41 p. m." },
+  { value: false, label: "24 horas", example: "21:41" },
+] as const;
 
 const fieldClass =
   "w-full rounded-lg border-0 bg-canvas-muted px-3 py-2.5 text-sm text-text-main outline-none ring-1 ring-slate-50 focus:ring-2 focus:ring-terracotta-200";
 
 /**
- * Ajustes generales: nombre del restaurante, PIN de cocina y categorías.
+ * Ajustes generales: nombre del restaurante, formato de hora, PIN de cocina
+ * y categorías.
  */
 export const AdminSettingsPanel = ({
   onFeedback,
@@ -27,10 +36,17 @@ export const AdminSettingsPanel = ({
   const [restaurantName, setRestaurantName] = useState("");
   const [kitchenPin, setKitchenPinValue] = useState("");
   const [categories, setCategories] = useState<AdminCategory[]>([]);
-  const [newCategory, setNewCategory] = useState("");
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<AdminCategory | null>(
+    null,
+  );
+  const [categoryToDelete, setCategoryToDelete] =
+    useState<AdminCategory | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [use12Hour, setUse12Hour] = useState(true);
   const [savingName, setSavingName] = useState(false);
+  const [savingClock, setSavingClock] = useState(false);
   const [savingPin, setSavingPin] = useState(false);
 
   useEffect(() => {
@@ -43,6 +59,7 @@ export const AdminSettingsPanel = ({
         ]);
         if (cancelled) return;
         setRestaurantName(settings.restaurantName);
+        setUse12Hour(settings.use12HourClock);
         setCategories(cats);
       } catch {
         if (!cancelled) setError(true);
@@ -68,6 +85,7 @@ export const AdminSettingsPanel = ({
     try {
       const settings = await getSettings();
       setRestaurantName(settings.restaurantName);
+      setUse12Hour(settings.use12HourClock);
     } catch {
       /* el siguiente evento reintenta */
     }
@@ -88,7 +106,7 @@ export const AdminSettingsPanel = ({
     }
     setSavingName(true);
     try {
-      const saved = await updateSettings(name);
+      const saved = await updateSettings({ restaurantName: name });
       setRestaurantName(saved.restaurantName);
       onFeedback("Nombre del restaurante actualizado.", "green");
     } catch (err) {
@@ -98,6 +116,25 @@ export const AdminSettingsPanel = ({
       );
     } finally {
       setSavingName(false);
+    }
+  };
+
+  const saveClock = async () => {
+    setSavingClock(true);
+    try {
+      const saved = await updateSettings({ use12HourClock: use12Hour });
+      setUse12Hour(saved.use12HourClock);
+      setUse12HourClock(saved.use12HourClock);
+      onFeedback("Formato de hora actualizado.", "green");
+    } catch (err) {
+      onFeedback(
+        err instanceof Error
+          ? err.message
+          : "No se pudo guardar el formato de hora.",
+        "red",
+      );
+    } finally {
+      setSavingClock(false);
     }
   };
 
@@ -121,17 +158,17 @@ export const AdminSettingsPanel = ({
     }
   };
 
-  const addCategory = async () => {
-    const name = newCategory.trim();
-    if (!name) return;
+  const confirmDeleteCategory = async () => {
+    const category = categoryToDelete;
+    setCategoryToDelete(null);
+    if (!category) return;
     try {
-      const created = await createCategory(name);
-      setCategories((prev) => [...prev, created]);
-      setNewCategory("");
-      onFeedback("Categoría creada.", "green");
+      await deleteCategory(category.id);
+      setCategories((prev) => prev.filter((item) => item.id !== category.id));
+      onFeedback(`Categoría ${category.label} eliminada.`, "green");
     } catch (err) {
       onFeedback(
-        err instanceof Error ? err.message : "No se pudo crear la categoría.",
+        err instanceof Error ? err.message : "No se pudo eliminar la categoría.",
         "red",
       );
     }
@@ -201,6 +238,51 @@ export const AdminSettingsPanel = ({
       </section>
 
       <section className="rounded-lg bg-canvas-white p-5 shadow-sm ring-1 ring-slate-50">
+        <h2 className="text-sm font-bold text-text-main">Formato de hora</h2>
+        <p className="mt-1 text-sm text-text-muted">
+          Se aplica a todas las pantallas: relojes, pedidos, avisos y reservas.
+        </p>
+        <div
+          role="radiogroup"
+          aria-label="Formato de hora"
+          className="mt-3 grid grid-cols-2 gap-2"
+        >
+          {CLOCK_OPTIONS.map((option) => {
+            const selected = use12Hour === option.value;
+            return (
+              <button
+                key={option.label}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setUse12Hour(option.value)}
+                className={`cursor-pointer rounded-lg px-3 py-2.5 text-left transition-transform active:scale-95 ${
+                  selected
+                    ? "bg-terracotta-100 ring-2 ring-terracotta-400"
+                    : "bg-canvas-muted ring-1 ring-slate-50"
+                }`}
+              >
+                <span className="block text-sm font-bold text-text-main">
+                  {option.label}
+                </span>
+                <span className="block text-xs text-text-muted tabular-nums">
+                  {option.example}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          disabled={savingClock}
+          onClick={() => void saveClock()}
+          className="mt-3 cursor-pointer rounded-lg bg-terracotta-400 px-4 py-2 text-sm font-bold text-white transition-transform active:scale-95 disabled:opacity-50"
+        >
+          Guardar formato
+        </button>
+      </section>
+
+      <section className="rounded-lg bg-canvas-white p-5 shadow-sm ring-1 ring-slate-50">
         <h2 className="text-sm font-bold text-text-main">PIN de cocina</h2>
         <p className="mt-1 text-sm text-text-muted">
           PIN compartido del monitor KDS. Cualquier cocinero inicia el día con
@@ -239,40 +321,93 @@ export const AdminSettingsPanel = ({
               key={category.id}
               className="flex items-center justify-between gap-3 py-2.5"
             >
-              <div>
-                <CategoryPill slug={category.id} label={category.label} />
+              <div className="flex min-w-0 items-center gap-2">
+                <Tag color={category.color}>{category.label}</Tag>
+                <span className="text-xs text-text-muted tabular-nums">
+                  {category.dishCount === 1
+                    ? "1 plato"
+                    : `${category.dishCount} platos`}
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={() => void toggleCategory(category)}
-                className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition-transform active:scale-95 ${
-                  category.active
-                    ? "bg-toast-green-soft text-toast-green"
-                    : "bg-canvas-muted text-text-muted"
-                }`}
-              >
-                {category.active ? "Activa" : "Oculta"}
-              </button>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => void toggleCategory(category)}
+                  className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition-transform active:scale-95 ${
+                    category.active
+                      ? "bg-toast-green-soft text-toast-green"
+                      : "bg-canvas-muted text-text-muted"
+                  }`}
+                >
+                  {category.active ? "Activa" : "Oculta"}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Editar ${category.label}`}
+                  onClick={() => {
+                    setEditingCategory(category);
+                    setCategoryModalOpen(true);
+                  }}
+                  className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-canvas-muted hover:text-text-main"
+                >
+                  <Pencil className="size-4" strokeWidth={2.2} />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Eliminar ${category.label}`}
+                  title={
+                    category.dishCount > 0
+                      ? "Mueve o elimina sus platos para poder borrarla"
+                      : "Eliminar categoría"
+                  }
+                  disabled={category.dishCount > 0}
+                  onClick={() => setCategoryToDelete(category)}
+                  className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-toast-red-soft hover:text-toast-red disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-muted"
+                >
+                  <Trash2 className="size-4" strokeWidth={2.2} />
+                </button>
+              </div>
             </li>
           ))}
         </ul>
-        <div className="mt-3 flex gap-2">
-          <input
-            value={newCategory}
-            onChange={(e) => setNewCategory(e.target.value)}
-            placeholder="Nueva categoría"
-            className={fieldClass}
-            maxLength={40}
-          />
-          <button
-            type="button"
-            onClick={() => void addCategory()}
-            className="shrink-0 cursor-pointer rounded-lg bg-terracotta-400 px-4 py-2 text-sm font-bold text-white transition-transform active:scale-95"
-          >
-            Añadir
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setEditingCategory(null);
+            setCategoryModalOpen(true);
+          }}
+          className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-terracotta-400 px-4 py-2 text-sm font-bold text-white transition-transform active:scale-95"
+        >
+          <Plus className="size-4" strokeWidth={2.4} />
+          Añadir categoría
+        </button>
       </section>
+
+      <CategoryFormModal
+        open={categoryModalOpen}
+        category={editingCategory}
+        onClose={() => setCategoryModalOpen(false)}
+        onSaved={() => {
+          void refreshCategories();
+          onFeedback(
+            editingCategory ? "Categoría actualizada." : "Categoría creada.",
+            "green",
+          );
+        }}
+        onError={(message) => onFeedback(message, "red")}
+      />
+
+      <ConfirmModal
+        open={categoryToDelete !== null}
+        tone="terracotta"
+        icon={<Trash2 className="size-8" strokeWidth={2} />}
+        title={`¿Eliminar ${categoryToDelete?.label ?? "la categoría"}?`}
+        description="La categoría está vacía y se borrará de la carta. No se puede deshacer."
+        confirmLabel="Eliminar"
+        cancelLabel="Cancelar"
+        onCancel={() => setCategoryToDelete(null)}
+        onConfirm={() => void confirmDeleteCategory()}
+      />
     </div>
   );
 };

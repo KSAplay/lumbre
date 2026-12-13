@@ -1,12 +1,12 @@
 import type { Request, Response } from "express";
-import { Category } from "../models/Category.js";
+import { Category, DEFAULT_CATEGORY_COLOR } from "../models/Category.js";
 import { MenuItem } from "../models/MenuItem.js";
 import { Order } from "../models/Order.js";
 import { Table } from "../models/Table.js";
 import { TablePayment } from "../models/TablePayment.js";
+import { roundCurrency } from "../utils/money.js";
 import { computeSalesSummary, startOfDay } from "../utils/salesStats.js";
-
-const OCCUPIED_NOW = ["decidiendo", "esperando", "servido", "cuenta"] as const;
+import { OCCUPIED_STATUSES } from "../utils/tableSession.js";
 
 /** Productos del día que se envían al panel para filtrarlos por categoría. */
 const SUMMARY_PRODUCTS_LIMIT = 24;
@@ -14,10 +14,6 @@ const SUMMARY_PRODUCTS_LIMIT = 24;
 /** Rangos admitidos por la serie de ventas, en días. */
 const SERIES_RANGES = [7, 30, 90] as const;
 const DEFAULT_SERIES_RANGE = 30;
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
 
 /** Clave `YYYY-MM-DD` en hora local del servidor. */
 function dayKey(date: Date): string {
@@ -42,7 +38,7 @@ export async function getDaySummary(
   const [sales, occupiedTables, kitchenTickets, allCategories] =
     await Promise.all([
       computeSalesSummary(from, to),
-      Table.countDocuments({ status: { $in: [...OCCUPIED_NOW] } }),
+      Table.countDocuments({ status: { $in: [...OCCUPIED_STATUSES] } }),
       Order.countDocuments({ status: "en_cocina" }),
       Category.find().sort({ sortOrder: 1 }).lean(),
     ]);
@@ -58,7 +54,9 @@ export async function getDaySummary(
 
   const products = sales.products.map((product) => {
     const dish = dishByCode.get(product.dishCode);
-    const category = dish ? categoryById.get(String(dish.category)) : undefined;
+    const category = dish?.category
+      ? categoryById.get(String(dish.category))
+      : undefined;
     return {
       name: product.name,
       quantity: product.quantity,
@@ -66,6 +64,7 @@ export async function getDaySummary(
       imageUrl: dish?.imageUrl ?? "",
       categorySlug: category?.slug ?? "",
       categoryName: category?.name ?? "",
+      categoryColor: category?.color ?? "",
     };
   });
 
@@ -92,6 +91,7 @@ export async function getDaySummary(
     categories: categories.map((category) => ({
       slug: category.slug,
       name: category.name,
+      color: category.color ?? DEFAULT_CATEGORY_COLOR,
     })),
     occupiedTables,
     kitchenTickets,
@@ -149,10 +149,10 @@ export async function getSalesSeries(
     const day = byDay.get(key) ?? { revenue: 0, tablesPaid: 0 };
     return {
       date: key,
-      revenue: round2(day.revenue),
+      revenue: roundCurrency(day.revenue),
       tablesPaid: day.tablesPaid,
       averageTicket:
-        day.tablesPaid > 0 ? round2(day.revenue / day.tablesPaid) : 0,
+        day.tablesPaid > 0 ? roundCurrency(day.revenue / day.tablesPaid) : 0,
     };
   });
 
@@ -160,11 +160,11 @@ export async function getSalesSeries(
     days,
     points,
     previous: {
-      revenue: round2(previous.revenue),
+      revenue: roundCurrency(previous.revenue),
       tablesPaid: previous.tablesPaid,
       averageTicket:
         previous.tablesPaid > 0
-          ? round2(previous.revenue / previous.tablesPaid)
+          ? roundCurrency(previous.revenue / previous.tablesPaid)
           : 0,
     },
   });

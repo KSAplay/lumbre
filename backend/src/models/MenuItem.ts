@@ -8,13 +8,13 @@ const menuItemSchema = new Schema(
     code: { type: Number, required: true, unique: true, min: 1 },
     name: { type: String, required: true, trim: true },
     price: { type: Number, required: true, min: 0 },
+    /** Sin categoría (`null`) el plato no se muestra en la carta ni se puede pedir. */
     category: {
       type: Schema.Types.ObjectId,
       ref: "Category",
-      required: true,
+      default: null,
       index: true,
     },
-    description: { type: String, required: true, trim: true },
     imageUrl: { type: String, trim: true, default: "" },
     isAvailable: { type: Boolean, default: true },
   },

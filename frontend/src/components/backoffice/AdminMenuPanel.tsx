@@ -11,23 +11,30 @@ import {
   Pencil,
   Plus,
   Search,
+  Trash2,
   UtensilsCrossed,
 } from "lucide-react";
 import { mediaUrl } from "../../config/api";
-import { updateDish } from "../../services/menuAdminService";
+import { NO_CATEGORY_COLOR } from "../../constants/categoryColors";
+import { deleteDish, updateDish } from "../../services/menuAdminService";
 import { getMenu } from "../../services/orderService";
 import { SOCKET_EVENTS } from "../../services/socketEvents";
 import { useSocketRefresh } from "../../hooks/useSocketRefresh";
 import type { Category, Dish } from "../../types/menu";
 import { formatEuro } from "../../utils/money";
+import { ConfirmModal } from "../ui/ConfirmModal";
 import { LoadErrorState } from "../ui/LoadErrorState";
 import { AdminSelect } from "./AdminSelect";
-import { CategoryPill } from "./CategoryPill";
+import { Tag } from "../ui/Tag";
 import { DishFormModal } from "./DishFormModal";
 
 type AvailabilityFilter = "all" | "visible" | "hidden";
 type SortKey = "name" | "price" | "category";
 type SortDir = "asc" | "desc";
+
+/** Valor del filtro de categoría que selecciona los platos sin categoría. */
+const NO_CATEGORY_FILTER = "NONE";
+const NO_CATEGORY_LABEL = "Sin categoría";
 
 /**
  * Gestión de carta: listado filtrable con alta, edición y ocultar/mostrar.
@@ -49,6 +56,7 @@ export const AdminMenuPanel = ({
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Dish | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [dishToDelete, setDishToDelete] = useState<Dish | null>(null);
 
   /** Recarga categorías y platos tras crear o editar. */
   const refreshMenu = async () => {
@@ -93,8 +101,10 @@ export const AdminMenuPanel = ({
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = dishes.filter((dish) => {
-      if (categoryFilter !== "ALL" && dish.category !== categoryFilter) {
-        return false;
+      if (categoryFilter !== "ALL") {
+        const wanted =
+          categoryFilter === NO_CATEGORY_FILTER ? "" : categoryFilter;
+        if (dish.category !== wanted) return false;
       }
       if (availability === "visible" && !dish.isAvailable) return false;
       if (availability === "hidden" && dish.isAvailable) return false;
@@ -103,7 +113,7 @@ export const AdminMenuPanel = ({
     });
 
     const categoryLabel = (id: string) =>
-      categories.find((c) => c.id === id)?.label ?? id;
+      id === "" ? NO_CATEGORY_LABEL : (categories.find((c) => c.id === id)?.label ?? id);
 
     const direction = sortDir === "asc" ? 1 : -1;
     return filtered.sort((a, b) => {
@@ -188,6 +198,25 @@ export const AdminMenuPanel = ({
     }
   };
 
+  const confirmDeleteDish = async () => {
+    const dish = dishToDelete;
+    setDishToDelete(null);
+    if (!dish) return;
+    setBusyId(dish.id);
+    try {
+      await deleteDish(dish.id);
+      setDishes((prev) => prev.filter((item) => item.id !== dish.id));
+      onFeedback(`${dish.name} se ha eliminado de la carta.`, "green");
+    } catch (err) {
+      onFeedback(
+        err instanceof Error ? err.message : "No se pudo eliminar el plato.",
+        "red",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="animate-pulse rounded-lg bg-canvas-white p-6 shadow-sm ring-1 ring-slate-50">
@@ -248,8 +277,13 @@ export const AdminMenuPanel = ({
             ...categories.map((cat) => ({
               value: cat.id,
               label: cat.label,
-              pillSlug: cat.id,
+              pillColor: cat.color,
             })),
+            {
+              value: NO_CATEGORY_FILTER,
+              label: NO_CATEGORY_LABEL,
+              pillColor: NO_CATEGORY_COLOR,
+            },
           ]}
         />
         <AdminSelect
@@ -311,13 +345,17 @@ export const AdminMenuPanel = ({
               </tr>
             ) : (
               visible.map((dish) => {
+                const dishCategory = categories.find(
+                  (c) => c.id === dish.category,
+                );
                 const categoryLabel =
-                  categories.find((c) => c.id === dish.category)?.label ??
-                  dish.category;
+                  dish.category === ""
+                    ? NO_CATEGORY_LABEL
+                    : (dishCategory?.label ?? dish.category);
                 return (
                   <tr
                     key={dish.id}
-                    className="border-b border-slate-50 transition-colors duration-200 last:border-b-0 hover:bg-latte-100"
+                    className="border-b border-slate-50 transition-colors duration-200 last:border-b-0 hover:bg-canvas-muted"
                   >
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
@@ -338,24 +376,17 @@ export const AdminMenuPanel = ({
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <CategoryPill
-                        slug={dish.category}
-                        label={categoryLabel}
-                      />
+                      <Tag color={dishCategory?.color ?? NO_CATEGORY_COLOR}>
+                        {categoryLabel}
+                      </Tag>
                     </td>
                     <td className="px-4 py-3 font-semibold text-text-main tabular-nums">
                       {formatEuro(dish.price)}
                     </td>
                     <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                          dish.isAvailable
-                            ? "bg-toast-green-soft text-toast-green"
-                            : "bg-toast-red-soft text-toast-red"
-                        }`}
-                      >
+                      <Tag color={dish.isAvailable ? "green" : "red"}>
                         {dish.isAvailable ? "Visible" : "Oculto"}
-                      </span>
+                      </Tag>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
@@ -366,7 +397,7 @@ export const AdminMenuPanel = ({
                             setEditing(dish);
                             setModalOpen(true);
                           }}
-                          className="flex size-9 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-canvas-muted hover:text-text-main"
+                          className="flex size-9 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-toast-latte-soft hover:text-toast-latte"
                         >
                           <Pencil className="size-4" strokeWidth={2.2} />
                         </button>
@@ -377,13 +408,22 @@ export const AdminMenuPanel = ({
                           }
                           disabled={busyId === dish.id}
                           onClick={() => void toggleAvailability(dish)}
-                          className="flex size-9 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-canvas-muted hover:text-text-main disabled:opacity-50"
+                          className="flex size-9 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-toast-blue-soft hover:text-toast-blue disabled:opacity-50"
                         >
                           {dish.isAvailable ? (
                             <EyeOff className="size-4" strokeWidth={2.2} />
                           ) : (
                             <Eye className="size-4" strokeWidth={2.2} />
                           )}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Eliminar plato"
+                          disabled={busyId === dish.id}
+                          onClick={() => setDishToDelete(dish)}
+                          className="flex size-9 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-toast-red-soft hover:text-toast-red disabled:opacity-50"
+                        >
+                          <Trash2 className="size-4" strokeWidth={2.2} />
                         </button>
                       </div>
                     </td>
@@ -408,6 +448,18 @@ export const AdminMenuPanel = ({
           );
         }}
         onError={(message) => onFeedback(message, "red")}
+      />
+
+      <ConfirmModal
+        open={dishToDelete !== null}
+        tone="terracotta"
+        icon={<Trash2 className="size-8" strokeWidth={2} />}
+        title={`¿Eliminar ${dishToDelete?.name ?? "el plato"}?`}
+        description="Se borrará de la carta junto con su foto. Los pedidos y cierres de turno anteriores no cambian. No se puede deshacer."
+        confirmLabel="Eliminar"
+        cancelLabel="Cancelar"
+        onCancel={() => setDishToDelete(null)}
+        onConfirm={() => void confirmDeleteDish()}
       />
     </div>
   );

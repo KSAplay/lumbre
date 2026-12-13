@@ -90,6 +90,34 @@
   --color-toast-purple: #6d5db3;
   --color-toast-purple-soft: #f3f1f9;
 
+  /* Colores de etiqueta (pastillas): texto y fondo suave. Los usan las categorías de carta y los estados. */
+  --color-tag-terracotta: #b8533b;
+  --color-tag-terracotta-soft: #f8d3c8;
+  --color-tag-orange: #c4681c;
+  --color-tag-orange-soft: #fde4cd;
+  --color-tag-latte: #b57d33;
+  --color-tag-latte-soft: #fdf3e3;
+  --color-tag-red: #b83e3e;
+  --color-tag-red-soft: #f9dcdc;
+  --color-tag-pink: #b8467a;
+  --color-tag-pink-soft: #fbe4ef;
+  --color-tag-purple: #6d5db3;
+  --color-tag-purple-soft: #ece8f8;
+  --color-tag-blue: #2b75c9;
+  --color-tag-blue-soft: #e1edfa;
+  --color-tag-teal: #1f8a8a;
+  --color-tag-teal-soft: #d9f1ef;
+  --color-tag-green: #4d8b6f;
+  --color-tag-green-soft: #e0efe7;
+  --color-tag-olive: #7a8023;
+  --color-tag-olive-soft: #eef0d3;
+  --color-tag-cacao: #684549;
+  --color-tag-cacao-soft: #dfc2c5;
+  --color-tag-slate: #5f6b7a;
+  --color-tag-slate-soft: #e3e7ec;
+  --color-tag-none: #5f5f70;
+  --color-tag-none-soft: #e2e2e9;
+
   /* Animaciones — carta */
   --animate-dish-marquee: dish-marquee 7s ease-in-out infinite;
 

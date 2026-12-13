@@ -1,3 +1,5 @@
+import type { CategoryColor } from "../constants/categoryColors";
+
 export type SoldProduct = {
   name: string;
   quantity: number;
@@ -5,6 +7,8 @@ export type SoldProduct = {
   imageUrl: string;
   categorySlug: string;
   categoryName: string;
+  /** Clave de color de su categoría; vacía si el plato no tiene categoría. */
+  categoryColor: string;
 };
 
 export type DaySummary = {
@@ -18,7 +22,7 @@ export type DaySummary = {
   topDish: (SoldProduct & { revenueShare: number }) | null;
   /** Productos del día ordenados por unidades, de mayor a menor. */
   topProducts: SoldProduct[];
-  categories: { slug: string; name: string }[];
+  categories: { slug: string; name: string; color: CategoryColor }[];
   occupiedTables: number;
   kitchenTickets: number;
 };
@@ -43,11 +47,19 @@ export type SalesSeries = {
 
 export type RestaurantSettings = {
   restaurantName: string;
+  /** `true` para hora de 12 horas; `false` para 24 horas. */
+  use12HourClock: boolean;
 };
+
+/** Ajustes legibles sin sesión de personal. */
+export type PublicSettings = Pick<RestaurantSettings, "use12HourClock">;
 
 export type AdminCategory = {
   id: string;
   label: string;
+  color: CategoryColor;
   sortOrder: number;
   active: boolean;
+  /** Platos que la usan; con alguno no se puede borrar. */
+  dishCount: number;
 };

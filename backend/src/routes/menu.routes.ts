@@ -2,6 +2,8 @@ import { Router } from "express";
 import {
   createCategory,
   createDish,
+  deleteCategory,
+  deleteDish,
   getMenu,
   listCategories,
   patchCategory,
@@ -30,12 +32,20 @@ menuRouter.patch("/categorias/:slug", ...adminOnly, (req, res, next) => {
   void patchCategory(req, res).catch(next);
 });
 
+menuRouter.delete("/categorias/:slug", ...adminOnly, (req, res, next) => {
+  void deleteCategory(req, res).catch(next);
+});
+
 menuRouter.post("/platos", ...adminOnly, (req, res, next) => {
   void createDish(req, res).catch(next);
 });
 
 menuRouter.patch("/platos/:code", ...adminOnly, (req, res, next) => {
   void patchDish(req, res).catch(next);
+});
+
+menuRouter.delete("/platos/:code", ...adminOnly, (req, res, next) => {
+  void deleteDish(req, res).catch(next);
 });
 
 menuRouter.post(

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Armchair,
   ChartNoAxesCombined,
   ChefHat,
+  CircleCheckBig,
   CookingPot,
   LayoutDashboard,
-  Receipt,
-  UsersRound,
+  ReceiptText,
   UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
@@ -18,18 +19,50 @@ import type { DaySummary, SoldProduct } from "../../types/admin";
 import { formatEuro } from "../../utils/money";
 import { AdminSalesEvolution } from "./AdminSalesEvolution";
 import { AdminSelect } from "./AdminSelect";
-import { CategoryPill } from "./CategoryPill";
+import { Tag } from "../ui/Tag";
 
 /** Productos que se muestran en "Ventas del día": dos columnas de tres. */
 const SALES_LIST_SIZE = 6;
 const ALL_CATEGORIES = "all";
+
+/** Paletas de los indicadores, con las clases completas para que Tailwind las detecte. */
+const KPI_TONES = {
+  purple: {
+    bar: "bg-tag-purple",
+    tile: "bg-tag-purple-soft text-tag-purple",
+    glow: "from-tag-purple-soft/60",
+    watermark: "text-tag-purple-soft",
+    hint: "bg-tag-purple-soft text-tag-purple",
+  },
+  green: {
+    bar: "bg-tag-green",
+    tile: "bg-tag-green-soft text-tag-green",
+    glow: "from-tag-green-soft/60",
+    watermark: "text-tag-green-soft",
+    hint: "bg-tag-green-soft text-tag-green",
+  },
+  blue: {
+    bar: "bg-tag-blue",
+    tile: "bg-tag-blue-soft text-tag-blue",
+    glow: "from-tag-blue-soft/60",
+    watermark: "text-tag-blue-soft",
+    hint: "bg-tag-blue-soft text-tag-blue",
+  },
+  orange: {
+    bar: "bg-tag-orange",
+    tile: "bg-tag-orange-soft text-tag-orange",
+    glow: "from-tag-orange-soft/60",
+    watermark: "text-tag-orange-soft",
+    hint: "bg-tag-orange-soft text-tag-orange",
+  },
+} as const;
 
 type KpiCardProps = {
   label: string;
   value: string;
   hint?: string | undefined;
   icon: LucideIcon;
-  accent: string;
+  tone: keyof typeof KPI_TONES;
 };
 
 /**
@@ -89,6 +122,7 @@ export const AdminDashboardPanel = () => {
       ...(summary?.categories ?? []).map((item) => ({
         value: item.slug,
         label: item.name,
+        pillColor: item.color,
       })),
     ],
     [summary],
@@ -150,8 +184,8 @@ export const AdminDashboardPanel = () => {
           <KpiCard
             label="Ticket medio"
             value={formatEuro(summary.averageTicket)}
-            icon={Receipt}
-            accent="text-cacao-300 bg-cacao-100"
+            icon={ReceiptText}
+            tone="purple"
           />
           <KpiCard
             label="Mesas cobradas"
@@ -161,20 +195,20 @@ export const AdminDashboardPanel = () => {
                 ? `${summary.guestsServed} comensales`
                 : undefined
             }
-            icon={UsersRound}
-            accent="text-toast-green bg-toast-green-soft"
+            icon={CircleCheckBig}
+            tone="green"
           />
           <KpiCard
             label="Mesas ocupadas ahora"
             value={String(summary.occupiedTables)}
-            icon={UsersRound}
-            accent="text-status-pendiente bg-toast-blue-soft"
+            icon={Armchair}
+            tone="blue"
           />
           <KpiCard
             label="Tickets en cocina"
             value={String(summary.kitchenTickets)}
             icon={CookingPot}
-            accent="text-status-urgente bg-toast-red-soft"
+            tone="orange"
           />
         </div>
 
@@ -293,23 +327,26 @@ const TopDishCard = ({ summary }: { summary: DaySummary }) => {
         {dish ? (
           <>
             {dish.categorySlug && (
-              <CategoryPill
-                slug={dish.categorySlug}
-                label={dish.categoryName}
-              />
+              <Tag color={dish.categoryColor}>{dish.categoryName}</Tag>
             )}
             <h2 className="mt-1.5 line-clamp-2 text-lg leading-snug font-bold text-text-main">
               {dish.name}
             </h2>
             <ul className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
-              <li className="rounded-full bg-latte-100 px-2.5 py-1 text-latte-500 tabular-nums">
-                {dish.quantity} uds
+              <li>
+                <Tag color="latte" className="tabular-nums">
+                  {dish.quantity} uds
+                </Tag>
               </li>
-              <li className="rounded-full bg-terracotta-100 px-2.5 py-1 text-terracotta-400 tabular-nums">
-                {formatEuro(dish.revenue)}
+              <li>
+                <Tag color="terracotta" className="tabular-nums">
+                  {formatEuro(dish.revenue)}
+                </Tag>
               </li>
-              <li className="rounded-full bg-canvas-muted px-2.5 py-1 text-text-muted tabular-nums">
-                {dish.revenueShare}% de las ventas
+              <li>
+                <Tag color="none" className="tabular-nums">
+                  {dish.revenueShare}% de las ventas
+                </Tag>
               </li>
             </ul>
           </>
@@ -326,24 +363,47 @@ const TopDishCard = ({ summary }: { summary: DaySummary }) => {
   );
 };
 
-const KpiCard = ({ label, value, hint, icon: Icon, accent }: KpiCardProps) => (
-  <article className="flex items-center gap-3 rounded-lg bg-canvas-white p-4 shadow-sm ring-1 ring-slate-50">
-    <span
-      className={`flex size-11 shrink-0 items-center justify-center rounded-lg ${accent}`}
-    >
-      <Icon className="size-5" strokeWidth={2.2} />
-    </span>
-    <div className="min-w-0">
-      <p className="text-[11px] leading-tight font-semibold tracking-wide text-text-muted uppercase">
-        {label}
-      </p>
-      <p className="truncate text-2xl font-bold text-text-main tabular-nums">
-        {value}
-      </p>
-      {hint && <p className="truncate text-xs text-text-muted">{hint}</p>}
-    </div>
-  </article>
-);
+const KpiCard = ({ label, value, hint, icon: Icon, tone }: KpiCardProps) => {
+  const colors = KPI_TONES[tone];
+
+  return (
+    <article className="relative flex items-center gap-3.5 overflow-hidden rounded-lg bg-canvas-white p-4 pl-5 shadow-sm ring-1 ring-slate-50">
+      <span
+        aria-hidden
+        className={`absolute inset-y-0 left-0 w-1.5 ${colors.bar}`}
+      />
+      <span
+        aria-hidden
+        className={`pointer-events-none absolute inset-0 bg-linear-to-br to-transparent to-60% ${colors.glow}`}
+      />
+      <Icon
+        aria-hidden
+        className={`pointer-events-none absolute -right-3 -bottom-4 size-24 ${colors.watermark}`}
+        strokeWidth={1.5}
+      />
+      <span
+        className={`relative flex size-12 shrink-0 items-center justify-center rounded-lg shadow-sm ${colors.tile}`}
+      >
+        <Icon className="size-6" strokeWidth={2.2} />
+      </span>
+      <div className="relative min-w-0">
+        <p className="text-[11px] leading-tight font-semibold tracking-wide text-text-muted uppercase">
+          {label}
+        </p>
+        <p className="truncate text-3xl leading-tight font-black text-text-main tabular-nums">
+          {value}
+        </p>
+        {hint && (
+          <p
+            className={`mt-0.5 inline-block max-w-full truncate rounded-full px-2 py-0.5 text-xs font-semibold ${colors.hint}`}
+          >
+            {hint}
+          </p>
+        )}
+      </div>
+    </article>
+  );
+};
 
 type SalesRowProps = {
   rank: number;
