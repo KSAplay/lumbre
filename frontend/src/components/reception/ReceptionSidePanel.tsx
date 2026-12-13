@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from "react";
 import {
   Ban,
+  BookOpen,
   BrickWall,
   CheckCircle2,
   Circle,
+  CircleSlash,
   ClipboardList,
-  Minus,
-  Plus,
   QrCode,
   RectangleHorizontal,
   RectangleVertical,
@@ -20,11 +20,13 @@ import {
   X,
 } from "lucide-react";
 import { maxGuestsForShape } from "../../constants/floorPlan";
+import { WALL_ICON_CATALOG, WALL_ICON_IDS } from "../../constants/wallIcons";
 import {
   ALL_TABLE_STATUSES,
+  OCCUPIED_STATUSES,
   statusShowsElapsed,
   TABLE_STATUS_DOT,
-  TABLE_STATUS_HEX,
+  TABLE_STATUS_COLOR,
   TABLE_STATUS_LABELS,
 } from "../../constants/tableStatus";
 import type {
@@ -43,10 +45,16 @@ import {
   formatStatusElapsed,
 } from "../../utils/tableTime";
 import { formatTableLabel } from "../../utils/formatTableLabel";
+import { buildTableMenuUrl } from "../../utils/tableMenuUrl";
 import { Badge } from "../ui/Badge";
 import { ConfirmModal } from "../ui/ConfirmModal";
 import { LoadErrorState } from "../ui/LoadErrorState";
+import { GuestStepper } from "./GuestStepper";
 import { ReceptionPanelSkeleton } from "./ReceptionSkeletons";
+import {
+  ReservationModal,
+  type ReservationFormValues,
+} from "./ReservationModal";
 import { TableQrModal } from "./TableQrModal";
 
 type ReceptionSidePanelProps = {
@@ -62,6 +70,7 @@ type ReceptionSidePanelProps = {
   onAddGuest: (tableId: string) => void;
   onRemoveGuest: (tableId: string) => void;
   onTableAction: (tableId: string, action: TablePanelActionKey) => void;
+  onReserve: (tableId: string, values: ReservationFormValues) => void;
   onChangeOrientation: (tableId: string, orientation: TableOrientation) => void;
   onChangeWall: (wallId: string, next: Partial<FloorWallData>) => void;
   onRemoveTable: (tableId: string) => void;
@@ -113,7 +122,7 @@ function actionsForStatus(status: TableStatus): PanelAction[] {
           key: "reserve",
           label: "Reservar mesa",
           icon: <CheckCircle2 className="size-4" />,
-          className: `${ACTION_BTN} bg-canvas-white text-text-main ring-1 ring-slate-50 hover:bg-surface-hover`,
+          className: `${ACTION_BTN} bg-table-reservada text-text-main hover:bg-table-reservada/90`,
         },
       ];
     case "reservada":
@@ -227,6 +236,14 @@ const CornerKindIcon = ({
   );
 };
 
+/** Clases del botón de icono de muro, según esté seleccionado o no. */
+const wallIconBtn = (active: boolean) =>
+  `flex aspect-square cursor-pointer items-center justify-center rounded-lg transition-transform active:scale-[0.96] ${
+    active
+      ? "bg-cacao-300 text-white"
+      : "bg-canvas-white text-text-main ring-1 ring-slate-50 hover:bg-surface-hover"
+  }`;
+
 const SectionLabel = ({ children }: { children: ReactNode }) => (
   <p className="text-[11px] font-semibold tracking-wide text-text-muted uppercase">
     {children}
@@ -248,54 +265,6 @@ const ShapeGlyph = ({
       style={{ color }}
       aria-hidden
     />
-  );
-};
-
-/** Contador +/- horizontal, tamaño táctil (mínimo 1) */
-const GuestStepper = ({
-  count,
-  max,
-  disabled,
-  onAdd,
-  onRemove,
-}: {
-  count: number;
-  max: number;
-  disabled?: boolean;
-  onAdd: () => void;
-  onRemove: () => void;
-}) => {
-  const atMin = count <= 1;
-  const atMax = count >= max;
-
-  return (
-    <div className="flex h-14 overflow-hidden rounded-lg bg-canvas-muted">
-      <button
-        type="button"
-        aria-label="Quitar comensal"
-        disabled={disabled || atMin}
-        onClick={onRemove}
-        className="group flex h-full w-16 shrink-0 cursor-pointer items-center justify-center bg-terracotta-400 text-white disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        <Minus className="size-7 stroke-3 transition-transform group-active:scale-75" />
-      </button>
-
-      <div className="flex min-w-0 flex-1 items-center justify-center px-3">
-        <span className="text-2xl font-black tabular-nums text-text-main">
-          {count}
-        </span>
-      </div>
-
-      <button
-        type="button"
-        aria-label="Añadir comensal"
-        disabled={disabled || atMax}
-        onClick={onAdd}
-        className="group flex h-full w-16 shrink-0 cursor-pointer items-center justify-center bg-terracotta-300 text-white disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        <Plus className="size-7 stroke-3 transition-transform group-active:scale-75" />
-      </button>
-    </div>
   );
 };
 
@@ -373,6 +342,7 @@ const WallDetail = ({
   const shape: WallShape = wall.shape ?? "rectangle";
   const corners = wall.corners ?? DEFAULT_CORNERS;
   const rotation: WallRotation = wall.rotation ?? 0;
+  const HeaderIcon = wall.icon ? WALL_ICON_CATALOG[wall.icon].icon : BrickWall;
 
   const setShape = (next: WallShape) => {
     if (next === "circle") {
@@ -418,9 +388,10 @@ const WallDetail = ({
     <div className="flex min-h-full flex-col gap-5">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <BrickWall className="size-5 shrink-0 text-text-muted" strokeWidth={1.75} />
+          <HeaderIcon className="size-5 shrink-0 text-text-muted" strokeWidth={1.75} />
           <h2 className="truncate text-base font-bold text-text-main">
-            {wall.name?.trim() || "Muro"}
+            {wall.name?.trim() ||
+              (wall.icon ? WALL_ICON_CATALOG[wall.icon].label : "Muro")}
           </h2>
         </div>
         <button
@@ -444,6 +415,38 @@ const WallDetail = ({
           placeholder="SIN NOMBRE"
           className="w-full rounded-lg border-0 bg-canvas-muted px-3 py-3 text-[13px] font-black tracking-tight text-slate-400 uppercase outline-none ring-1 ring-transparent placeholder:font-bold placeholder:text-slate-100 focus:ring-cacao-200"
         />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <SectionLabel>Icono</SectionLabel>
+        <div className="grid grid-cols-4 gap-2">
+          <button
+            type="button"
+            title="Sin icono"
+            aria-label="Sin icono"
+            aria-pressed={!wall.icon}
+            onClick={() => onChangeWall(wall.id, { icon: undefined })}
+            className={wallIconBtn(!wall.icon)}
+          >
+            <CircleSlash className="size-5" strokeWidth={2} />
+          </button>
+          {WALL_ICON_IDS.map((id) => {
+            const { label, icon: Icon } = WALL_ICON_CATALOG[id];
+            return (
+              <button
+                key={id}
+                type="button"
+                title={label}
+                aria-label={label}
+                aria-pressed={wall.icon === id}
+                onClick={() => onChangeWall(wall.id, { icon: id })}
+                className={wallIconBtn(wall.icon === id)}
+              >
+                <Icon className="size-5" strokeWidth={2} />
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -558,6 +561,7 @@ const TableDetail = ({
   onAddGuest,
   onRemoveGuest,
   onTableAction,
+  onReserve,
   onChangeOrientation,
   onRemoveTable,
 }: {
@@ -569,13 +573,16 @@ const TableDetail = ({
   onAddGuest: (tableId: string) => void;
   onRemoveGuest: (tableId: string) => void;
   onTableAction: (tableId: string, action: TablePanelActionKey) => void;
+  onReserve: (tableId: string, values: ReservationFormValues) => void;
   onChangeOrientation: (tableId: string, orientation: TableOrientation) => void;
   onRemoveTable: (tableId: string) => void;
 }) => {
+  const [reservationOpen, setReservationOpen] = useState(false);
   const [qrConfirmOpen, setQrConfirmOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [releaseConfirmOpen, setReleaseConfirmOpen] = useState(false);
   const actions = actionsForStatus(table.status);
+  const menuOpen = OCCUPIED_STATUSES.has(table.status);
   /** Ocupación recién sentada: aún no hay comanda, así que se puede deshacer. */
   const canReleaseSeating = table.status === "decidiendo";
   const guestsEditable = canEditGuests(table.status);
@@ -585,7 +592,7 @@ const TableDetail = ({
   const canOrient = table.shape !== "circle";
   const guestLabel =
     table.guestCount > 0 ? table.guestCount : table.capacity;
-  const titleAccent = darkenColor(TABLE_STATUS_HEX[table.status], 0.32);
+  const titleAccent = darkenColor(TABLE_STATUS_COLOR[table.status], 0.32);
 
   return (
     <div className="flex min-h-full flex-col gap-5">
@@ -686,13 +693,38 @@ const TableDetail = ({
               key={action.key}
               type="button"
               disabled={actionBusy}
-              onClick={() => onTableAction(table.id, action.key)}
+              onClick={() =>
+                action.key === "reserve"
+                  ? setReservationOpen(true)
+                  : onTableAction(table.id, action.key)
+              }
               className={action.className}
             >
               {action.icon}
               {action.label}
             </button>
           ))}
+
+          <button
+            type="button"
+            disabled={!menuOpen}
+            title={
+              menuOpen
+                ? "Abrir la carta de esta mesa en una pestaña nueva"
+                : "La carta solo está disponible con la mesa ocupada"
+            }
+            onClick={() => {
+              window.open(
+                buildTableMenuUrl(table.number, table.qrToken),
+                "_blank",
+                "noopener,noreferrer",
+              );
+            }}
+            className={`${ACTION_BTN} bg-canvas-white text-text-main ring-1 ring-slate-50 hover:bg-surface-hover`}
+          >
+            <BookOpen className="size-4" />
+            Abrir carta
+          </button>
 
           <button
             type="button"
@@ -717,6 +749,17 @@ const TableDetail = ({
         </div>
       )}
 
+      <ReservationModal
+        open={reservationOpen}
+        table={table}
+        busy={actionBusy}
+        onCancel={() => setReservationOpen(false)}
+        onConfirm={(values) => {
+          setReservationOpen(false);
+          onReserve(table.id, values);
+        }}
+      />
+
       <ConfirmModal
         open={qrConfirmOpen}
         tone="cacao"
@@ -735,6 +778,7 @@ const TableDetail = ({
       <TableQrModal
         open={qrOpen}
         tableNumber={table.number}
+        qrToken={table.qrToken}
         onClose={() => setQrOpen(false)}
       />
 
@@ -757,6 +801,12 @@ const TableDetail = ({
         <div className="mt-auto border-t border-slate-50 pt-4">
           <button
             type="button"
+            disabled={!canEditGuests(table.status)}
+            title={
+              canEditGuests(table.status)
+                ? undefined
+                : "No se puede quitar una mesa con visita abierta o en limpieza"
+            }
             onClick={() => onRemoveTable(table.id)}
             className={REMOVE_BTN}
           >
@@ -782,6 +832,7 @@ export const ReceptionSidePanel = ({
   onAddGuest,
   onRemoveGuest,
   onTableAction,
+  onReserve,
   onChangeOrientation,
   onChangeWall,
   onRemoveTable,
@@ -816,6 +867,7 @@ export const ReceptionSidePanel = ({
           onAddGuest={onAddGuest}
           onRemoveGuest={onRemoveGuest}
           onTableAction={onTableAction}
+          onReserve={onReserve}
           onChangeOrientation={onChangeOrientation}
           onRemoveTable={onRemoveTable}
         />

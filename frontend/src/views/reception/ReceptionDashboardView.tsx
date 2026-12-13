@@ -9,27 +9,34 @@ import {
   MapPinOff,
   Monitor,
   Pencil,
+  Plus,
   X,
 } from "lucide-react";
+import { EndDayPinModal } from "../../components/reception/EndDayPinModal";
 import { FloorTable } from "../../components/reception/FloorTable";
 import { FloorWall } from "../../components/reception/FloorWall";
 import {
   ReceptionSidePanel,
   type TablePanelActionKey,
 } from "../../components/reception/ReceptionSidePanel";
+import type { ReservationFormValues } from "../../components/reception/ReservationModal";
 import { ReceptionFloorSkeleton } from "../../components/reception/ReceptionSkeletons";
-import { TablePlusIcon } from "../../components/reception/TablePlusIcon";
+import { TableIcon } from "../../components/reception/TableIcon";
 import { ConfirmModal } from "../../components/ui/ConfirmModal";
 import { LiveDateTime } from "../../components/ui/LiveDateTime";
 import { LoadErrorState } from "../../components/ui/LoadErrorState";
 import { StaffShell } from "../../components/ui/StaffShell";
 import { UserMenu, type UserMenuItem } from "../../components/ui/UserMenu";
 import { useToast } from "../../components/ui/useToast";
-import { clearStaffToken } from "../../config/api";
+import { ApiError, clearStaffToken } from "../../config/api";
 import { useFloorScale } from "../../hooks/useFloorScale";
 import { useSocketRefresh } from "../../hooks/useSocketRefresh";
 import { closeShift } from "../../services/shiftService";
-import { maxGuestsForShape, VIEW_GRID_PX } from "../../constants/floorPlan";
+import {
+  maxGuestsForShape,
+  VIEW_GRID_PX,
+  ZONE_TABS,
+} from "../../constants/floorPlan";
 import {
   getFloorPlan,
   releaseCleaningTables,
@@ -46,9 +53,11 @@ import type {
   FloorWallData,
   TableNodeData,
   TableOrientation,
+  TableReservationInfo,
   TableStatus,
   ZoneId,
 } from "../../types/table";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 
 /** Mapa acción del panel → estado destino */
 const ACTION_NEXT_STATUS: Record<TablePanelActionKey, TableStatus> = {
@@ -62,16 +71,53 @@ const ACTION_NEXT_STATUS: Record<TablePanelActionKey, TableStatus> = {
   release: "libre",
 };
 
-const ZONE_TABS: { id: ZoneId; label: string }[] = [
-  { id: "interior", label: "Interior" },
-  { id: "terraza", label: "Terraza" },
-];
-
 const RECEPTION_EVENTS = [
   SOCKET_EVENTS.FLOOR_UPDATED,
   SOCKET_EVENTS.TABLE_STATUS,
   SOCKET_EVENTS.TABLES_RELEASED,
 ] as const;
+
+/**
+ * Aplica a las mesas que se están editando el estado en vivo que ha cambiado en el servidor.
+ *
+ * Conserva la geometría local (posición, orientación) y, mientras la mesa admita
+ * cambios (libre o reservada), también la capacidad, la forma y los comensales editados.
+ * Una mesa que ya está ocupada toma los valores del servidor, que son los que prevalecen al guardar.
+ *
+ * @param local - Mesas del editor.
+ * @param server - Mesas recién recibidas del servidor.
+ * @returns Mesas del editor con el estado en vivo actualizado; las nuevas sin guardar no cambian.
+ */
+function mergeLiveState(
+  local: TableNodeData[],
+  server: TableNodeData[],
+): TableNodeData[] {
+  const liveById = new Map(server.map((t) => [t.id, t]));
+  return local.map((table) => {
+    const live = liveById.get(table.id);
+    if (!live) return table;
+
+    const editable = live.status === "libre" || live.status === "reservada";
+    const next: TableNodeData = {
+      ...table,
+      status: live.status,
+      statusChangedAt: live.statusChangedAt,
+      ...(editable
+        ? {}
+        : {
+            guestCount: live.guestCount,
+            capacity: live.capacity,
+            shape: live.shape,
+          }),
+    };
+    if (live.reservation) next.reservation = live.reservation;
+    else delete next.reservation;
+    if (live.currentSessionId) next.currentSessionId = live.currentSessionId;
+    else delete next.currentSessionId;
+    if (live.qrToken) next.qrToken = live.qrToken;
+    return next;
+  });
+}
 
 function shapeForGuests(zone: ZoneId, guests: number) {
   if (zone === "terraza") return "circle" as const;
@@ -79,6 +125,7 @@ function shapeForGuests(zone: ZoneId, guests: number) {
 }
 
 export const ReceptionDashboardView = () => {
+  useDocumentTitle("Recepción");
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [tables, setTables] = useState<TableNodeData[]>([]);
@@ -95,6 +142,7 @@ export const ReceptionDashboardView = () => {
   const [saveBusy, setSaveBusy] = useState(false);
   const [releaseBusy, setReleaseBusy] = useState(false);
   const [clearZoneOpen, setClearZoneOpen] = useState(false);
+  const [endDayOpen, setEndDayOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const mapRef = useRef<HTMLDivElement>(null);
   const floorScale = useFloorScale(mapRef);
@@ -148,8 +196,8 @@ export const ReceptionDashboardView = () => {
     };
   }, []);
 
-  const refreshFloor = useCallback(async () => {
-    if (editMode) return;
+  /** Sustituye el plano local por el del servidor. */
+  const loadFloorData = useCallback(async () => {
     try {
       const data = await getFloorPlan();
       setTables(data.tables);
@@ -158,7 +206,24 @@ export const ReceptionDashboardView = () => {
     } catch {
       /* el siguiente evento reintenta */
     }
-  }, [editMode]);
+  }, []);
+
+  /**
+   * Recarga el plano al llegar un evento. En modo edición solo se actualiza el
+   * estado en vivo de las mesas, para no pisar lo que se está diseñando.
+   */
+  const refreshFloor = useCallback(async () => {
+    if (!editMode) {
+      await loadFloorData();
+      return;
+    }
+    try {
+      const data = await getFloorPlan();
+      setTables((prev) => mergeLiveState(prev, data.tables));
+    } catch {
+      /* el siguiente evento reintenta */
+    }
+  }, [editMode, loadFloorData]);
 
   useEffect(() => {
     connectStaff();
@@ -201,14 +266,21 @@ export const ReceptionDashboardView = () => {
     setWalls((prev) => prev.map((w) => (w.id === id ? { ...w, ...next } : w)));
   };
 
-  const handleAddGuest = (tableId: string) => {
+  /**
+   * Cambia los comensales de una mesa libre o reservada.
+   *
+   * Fuera del modo edición solo se ajusta `guestCount`: `capacity` y `shape`
+   * definen la mesa en el plano y únicamente se modifican al editarlo.
+   */
+  const changeGuests = (tableId: string, delta: 1 | -1) => {
     setTables((prev) =>
       prev.map((t) => {
         if (t.id !== tableId) return t;
         if (t.status !== "libre" && t.status !== "reservada") return t;
         const current = t.guestCount > 0 ? t.guestCount : t.capacity;
-        if (current >= maxGuestsForShape(t.shape)) return t;
-        const guestCount = current + 1;
+        const guestCount = current + delta;
+        if (guestCount < 1 || guestCount > maxGuestsForShape(t.shape)) return t;
+        if (!editMode) return { ...t, guestCount };
         return {
           ...t,
           guestCount,
@@ -219,28 +291,15 @@ export const ReceptionDashboardView = () => {
     );
   };
 
-  const handleRemoveGuest = (tableId: string) => {
-    setTables((prev) =>
-      prev.map((t) => {
-        if (t.id !== tableId) return t;
-        if (t.status !== "libre" && t.status !== "reservada") return t;
-        const current = t.guestCount > 0 ? t.guestCount : t.capacity;
-        if (current <= 1) return t;
-        const guestCount = current - 1;
-        return {
-          ...t,
-          guestCount,
-          capacity: guestCount,
-          shape: shapeForGuests(t.zone, guestCount),
-        };
-      }),
-    );
-  };
+  const handleAddGuest = (tableId: string) => changeGuests(tableId, 1);
+
+  const handleRemoveGuest = (tableId: string) => changeGuests(tableId, -1);
 
   const applyLocalStatus = (
     tableId: string,
     status: TableStatus,
     guestCount?: number,
+    reservation?: TableReservationInfo,
   ) => {
     setTables((prev) =>
       prev.map((t) => {
@@ -253,7 +312,7 @@ export const ReceptionDashboardView = () => {
           status,
           statusChangedAt: Date.now(),
           guestCount: nextGuests,
-          reservation: status === "reservada" ? t.reservation : undefined,
+          reservation: status === "reservada" ? reservation : undefined,
         };
       }),
     );
@@ -280,9 +339,6 @@ export const ReceptionDashboardView = () => {
     ) {
       nextGuests = 0;
     }
-    if (action === "reserve" && nextGuests <= 0) {
-      nextGuests = Math.min(2, table.capacity);
-    }
 
     setActionBusy(true);
     try {
@@ -293,6 +349,32 @@ export const ReceptionDashboardView = () => {
       applyLocalStatus(tableId, nextStatus, nextGuests);
     } catch (err) {
       console.error("No se pudo actualizar el estado de la mesa", err);
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  /** Reserva la mesa con los datos del formulario; si el servidor la rechaza, la mesa sigue libre. */
+  const handleReserveTable = async (
+    tableId: string,
+    { guestName, time, guestCount }: ReservationFormValues,
+  ) => {
+    if (actionBusy) return;
+
+    setActionBusy(true);
+    try {
+      await updateTableStatus(tableId, {
+        status: "reservada",
+        guestCount,
+        reservation: { guestName, time },
+      });
+      applyLocalStatus(tableId, "reservada", guestCount, { guestName, time });
+    } catch (err) {
+      console.error("No se pudo reservar la mesa", err);
+      showToast({
+        message: "No se pudo guardar la reserva. Inténtalo de nuevo.",
+        tone: "red",
+      });
     } finally {
       setActionBusy(false);
     }
@@ -363,6 +445,7 @@ export const ReceptionDashboardView = () => {
     const newWall: FloorWallData = {
       id: `W-${zone === "terraza" ? "T" : "I"}${Date.now().toString(36)}`,
       zone,
+      icon: "muro",
       x: 40,
       y: 35,
       width: 18,
@@ -393,6 +476,7 @@ export const ReceptionDashboardView = () => {
     baselineRef.current = null;
     clearSelection();
     setEditMode(false);
+    void loadFloorData();
   };
 
   const saveEditMode = async () => {
@@ -400,6 +484,7 @@ export const ReceptionDashboardView = () => {
     setSaveBusy(true);
     try {
       await saveFloorPlan(tables, walls);
+      await loadFloorData();
       baselineRef.current = null;
       clearSelection();
       setEditMode(false);
@@ -407,9 +492,12 @@ export const ReceptionDashboardView = () => {
         message: "Plano guardado correctamente.",
         tone: "green",
       });
-    } catch {
+    } catch (err) {
       showToast({
-        message: "No se pudo guardar el plano. Inténtalo de nuevo.",
+        message:
+          err instanceof ApiError && err.status === 409
+            ? err.message
+            : "No se pudo guardar el plano. Inténtalo de nuevo.",
         tone: "red",
       });
     } finally {
@@ -459,34 +547,38 @@ export const ReceptionDashboardView = () => {
     },
   };
 
+  /**
+   * Abre la confirmación con PIN solo si todas las mesas están libres. El
+   * servidor repite la comprobación al cerrar el día.
+   */
+  const requestEndDay = () => {
+    const pending = tables.filter((t) => t.status !== "libre").length;
+    if (pending > 0) {
+      showToast({
+        message:
+          pending === 1
+            ? "No se puede finalizar el día: queda 1 mesa sin liberar."
+            : `No se puede finalizar el día: quedan ${pending} mesas sin liberar.`,
+        tone: "red",
+      });
+      return;
+    }
+    setEndDayOpen(true);
+  };
+
+  /** Cierra el día con el PIN indicado y devuelve al login. */
+  const handleEndDay = async (pin: string) => {
+    await closeShift(pin);
+    clearStaffToken();
+    navigate("/login");
+  };
+
   const endShiftItem: UserMenuItem = {
     id: "end-shift",
-    label: "Finalizar Turno",
+    label: "Finalizar Día",
     icon: LogOut,
     tone: "danger",
-    confirm: {
-      title: "¿Finalizar turno?",
-      description:
-        "Se cerrará el turno de recepción y volverás al inicio de sesión.",
-      confirmLabel: "Finalizar",
-    },
-    onSelect: () => {
-      void (async () => {
-        try {
-          await closeShift();
-          clearStaffToken();
-          navigate("/login");
-        } catch (err) {
-          showToast({
-            message:
-              err instanceof Error
-                ? err.message
-                : "No se pudo cerrar el turno.",
-            tone: "red",
-          });
-        }
-      })();
-    },
+    onSelect: requestEndDay,
   };
 
   return (
@@ -657,21 +749,6 @@ export const ReceptionDashboardView = () => {
               ))}
             </div>
 
-            {editMode && (
-              <div className="absolute bottom-5 left-5 z-30">
-                <button
-                  type="button"
-                  onClick={cancelEditMode}
-                  disabled={saveBusy}
-                  className="flex size-16 cursor-pointer items-center justify-center rounded-full bg-toast-red text-white shadow-lg ring-1 ring-toast-red/30 transition-transform active:scale-90 disabled:opacity-50"
-                  aria-label="Cancelar edición"
-                  title="Cancelar"
-                >
-                  <X className="size-7" strokeWidth={2.5} />
-                </button>
-              </div>
-            )}
-
             <div className="absolute right-5 bottom-5 z-30 flex flex-col items-center gap-3">
               {editMode && (
                 <>
@@ -694,8 +771,8 @@ export const ReceptionDashboardView = () => {
                     title="Añadir muro"
                   >
                     <BrickWall className="size-7" strokeWidth={1.75} />
-                    <span className="absolute -top-0.5 -right-0.5 flex size-5.5 items-center justify-center rounded-full bg-terracotta-400 text-sm leading-none font-black text-white">
-                      +
+                    <span className="absolute -top-0.5 -right-0.5 flex size-5.5 items-center justify-center rounded-full bg-terracotta-400 text-white">
+                      <Plus className="size-3.5" strokeWidth={3} />
                     </span>
                   </button>
 
@@ -706,40 +783,54 @@ export const ReceptionDashboardView = () => {
                     aria-label="Añadir mesa"
                     title="Añadir mesa"
                   >
-                    <TablePlusIcon className="size-7" />
-                    <span className="absolute -top-0.5 -right-0.5 flex size-5.5 items-center justify-center rounded-full bg-terracotta-400 text-sm leading-none font-black text-white">
-                      +
+                    <TableIcon className="size-7" />
+                    <span className="absolute -top-0.5 -right-0.5 flex size-5.5 items-center justify-center rounded-full bg-terracotta-400 text-white">
+                      <Plus className="size-3.5" strokeWidth={3} />
                     </span>
                   </button>
                 </>
               )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  if (editMode) {
-                    void saveEditMode();
-                  } else {
-                    enterEditMode();
-                  }
-                }}
-                disabled={saveBusy || floorLoading || floorError}
-                className={`flex size-16 cursor-pointer items-center justify-center rounded-full shadow-lg ring-1 transition-transform active:scale-90 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${
-                  editMode
-                    ? "bg-table-libre text-white ring-table-libre/30"
-                    : "bg-canvas-white text-text-main ring-slate-50"
-                }`}
-                aria-label={
-                  editMode ? "Guardar posiciones" : "Editar posiciones"
-                }
-                title={editMode ? "Guardar" : "Editar plano"}
-              >
-                {editMode ? (
-                  <Check className="size-7" strokeWidth={2.5} />
-                ) : (
-                  <Pencil className="size-6" />
+              <div className="flex items-center gap-3">
+                {editMode && (
+                  <button
+                    type="button"
+                    onClick={cancelEditMode}
+                    disabled={saveBusy}
+                    className="flex size-16 cursor-pointer items-center justify-center rounded-full bg-toast-red text-white shadow-lg ring-1 ring-toast-red/30 transition-transform active:scale-90 disabled:opacity-50"
+                    aria-label="Cancelar edición"
+                    title="Cancelar"
+                  >
+                    <X className="size-7" strokeWidth={2.5} />
+                  </button>
                 )}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (editMode) {
+                      void saveEditMode();
+                    } else {
+                      enterEditMode();
+                    }
+                  }}
+                  disabled={saveBusy || floorLoading || floorError}
+                  className={`flex size-16 cursor-pointer items-center justify-center rounded-full shadow-lg ring-1 transition-transform active:scale-90 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${
+                    editMode
+                      ? "bg-table-libre text-white ring-table-libre/30"
+                      : "bg-canvas-white text-text-main ring-slate-50"
+                  }`}
+                  aria-label={
+                    editMode ? "Guardar posiciones" : "Editar posiciones"
+                  }
+                  title={editMode ? "Guardar" : "Editar plano"}
+                >
+                  {editMode ? (
+                    <Check className="size-7" strokeWidth={2.5} />
+                  ) : (
+                    <Pencil className="size-6" />
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -761,6 +852,7 @@ export const ReceptionDashboardView = () => {
           onAddGuest={handleAddGuest}
           onRemoveGuest={handleRemoveGuest}
           onTableAction={handleTableAction}
+          onReserve={handleReserveTable}
           onChangeOrientation={handleChangeOrientation}
           onChangeWall={handleWallChange}
           onRemoveTable={handleRemoveTable}
@@ -781,6 +873,12 @@ export const ReceptionDashboardView = () => {
       cancelLabel="Cancelar"
       onCancel={() => setClearZoneOpen(false)}
       onConfirm={handleConfirmClearZone}
+    />
+
+    <EndDayPinModal
+      open={endDayOpen}
+      onSubmit={handleEndDay}
+      onCancel={() => setEndDayOpen(false)}
     />
     </>
   );

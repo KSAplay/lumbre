@@ -2,12 +2,12 @@ import type { PointerEvent, RefObject } from "react";
 import { EDIT_SNAP_PX } from "../../constants/floorPlan";
 import {
   statusShowsElapsed,
-  TABLE_STATUS_HEX,
+  TABLE_STATUS_COLOR,
   TABLE_STATUS_ICONS,
 } from "../../constants/tableStatus";
 import type { TableNodeData, TableShape } from "../../types/table";
 import { darkenColor } from "../../utils/color";
-import { formatStoredTime } from "../../utils/dateTime";
+import { formatStoredTime, useUse12HourClock } from "../../utils/dateTime";
 import {
   elapsedSecondsSince,
   formatStatusElapsed,
@@ -216,7 +216,8 @@ export const FloorTable = ({
   onPositionChange,
   mapRef,
 }: FloorTableProps) => {
-  const fill = TABLE_STATUS_HEX[table.status];
+  useUse12HourClock();
+  const fill = TABLE_STATUS_COLOR[table.status];
   const accent = darkenColor(fill, 0.32);
   const chairColor = darkenColor(fill, 0.36);
   const StatusIcon = TABLE_STATUS_ICONS[table.status];
