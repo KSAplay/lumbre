@@ -1,3 +1,8 @@
+/**
+ * ============================================================
+ * SEED DEL RESTAURANTE CON CLIENTES (SERVICIO A MEDIAS)
+ * ============================================================
+ */
 import { connectDB, disconnectDB } from "../config/db.js";
 import {
   categoriesMock,
@@ -42,7 +47,7 @@ function minutesAgoToDate(minutesAgo: number, now: number): Date {
 }
 
 /** Referencia a un plato. */
-type DishRef = { _id: string; name: string; price: number };
+type DishRef = { name: string; price: number };
 
 /**
  * Inserta rondas ya cobradas y su `TablePayment`.
@@ -68,7 +73,6 @@ async function insertClosedSales(
         throw new Error(`Plato ${item.dishCode} no encontrado en un cobro de demo`);
       }
       return {
-        menuItem: dish._id,
         dishCode: item.dishCode,
         name: dish.name,
         price: dish.price,
@@ -170,32 +174,28 @@ async function seed(): Promise<void> {
     const doc = await Category.create({
       slug: cat.slug,
       name: cat.name,
+      color: cat.color,
       sortOrder: index,
       active: true,
     });
     categoryIdBySlug.set(cat.slug, String(doc._id));
   }
 
-  const dishByCode = new Map<
-    number,
-    { _id: string; name: string; price: number }
-  >();
+  const dishByCode = new Map<number, DishRef>();
   for (const dish of dishesMock) {
     const categoryId = categoryIdBySlug.get(dish.categorySlug);
     if (!categoryId) {
       throw new Error(`Categoría no encontrada: ${dish.categorySlug}`);
     }
-    const doc = await MenuItem.create({
+    await MenuItem.create({
       code: dish.code,
       name: dish.name,
       price: dish.price,
       category: categoryId,
-      description: dish.description,
       imageUrl: dish.imageUrl,
       isAvailable: dish.isAvailable,
     });
     dishByCode.set(dish.code, {
-      _id: String(doc._id),
       name: dish.name,
       price: dish.price,
     });
@@ -229,7 +229,6 @@ async function seed(): Promise<void> {
   }
 
   console.log("[seed] Rondas…");
-  const orderIdByNumber = new Map<number, string>();
   for (const round of roundsMock) {
     const items = round.items.map((item) => {
       const dish = dishByCode.get(item.dishCode);
@@ -239,7 +238,6 @@ async function seed(): Promise<void> {
         );
       }
       return {
-        menuItem: dish._id,
         dishCode: item.dishCode,
         name: dish.name,
         price: dish.price,
@@ -248,7 +246,7 @@ async function seed(): Promise<void> {
       };
     });
 
-    const doc = await Order.create({
+    await Order.create({
       number: round.number,
       tableId: round.tableId,
       tableLabel: formatTableLabel(round.tableNumber),
@@ -267,7 +265,6 @@ async function seed(): Promise<void> {
         : {}),
       items,
     });
-    orderIdByNumber.set(round.number, String(doc._id));
   }
 
   console.log("[seed] Avisos…");
@@ -277,14 +274,6 @@ async function seed(): Promise<void> {
     if (tableNumber === undefined) {
       throw new Error(`Mesa no encontrada en aviso: ${n.tableId}`);
     }
-    const roundId =
-      n.roundNumber !== undefined
-        ? orderIdByNumber.get(n.roundNumber)
-        : undefined;
-    if (n.roundNumber !== undefined && !roundId) {
-      throw new Error(`Ronda no encontrada en aviso: ${n.roundNumber}`);
-    }
-
     await Notification.create({
       type: n.type,
       tableId: n.tableId,
@@ -292,7 +281,6 @@ async function seed(): Promise<void> {
       message: n.message,
       read: n.read,
       ...(n.kitchenAlert ? { kitchenAlert: n.kitchenAlert } : {}),
-      ...(roundId ? { roundId } : {}),
       createdAt: minutesAgoToDate(n.minutesAgo, now),
     });
   }

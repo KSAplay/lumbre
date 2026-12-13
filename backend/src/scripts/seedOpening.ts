@@ -1,3 +1,8 @@
+/**
+ * ============================================================
+ * SEED DEL RESTAURANTE A PUNTO DE ABRIR (APERTURA)
+ * ============================================================
+ */
 import { connectDB, disconnectDB } from "../config/db.js";
 import {
   categoriesMock,
@@ -87,6 +92,7 @@ async function seedOpening(): Promise<void> {
     const doc = await Category.create({
       slug: cat.slug,
       name: cat.name,
+      color: cat.color,
       sortOrder: index,
       active: true,
     });
@@ -99,17 +105,15 @@ async function seedOpening(): Promise<void> {
     if (!categoryId) {
       throw new Error(`Categoría no encontrada: ${dish.categorySlug}`);
     }
-    const doc = await MenuItem.create({
+    await MenuItem.create({
       code: dish.code,
       name: dish.name,
       price: dish.price,
       category: categoryId,
-      description: dish.description,
       imageUrl: dish.imageUrl,
       isAvailable: dish.isAvailable,
     });
     dishByCode.set(dish.code, {
-      _id: String(doc._id),
       name: dish.name,
       price: dish.price,
     });

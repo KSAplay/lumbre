@@ -4,9 +4,10 @@ import { Order } from "../models/Order.js";
 import { Shift } from "../models/Shift.js";
 import { TablePayment } from "../models/TablePayment.js";
 import { formatTableLabel } from "../utils/formatTableLabel.js";
+import { roundCurrency } from "../utils/money.js";
 
 /** Plato de la carta ya insertado en BBDD. */
-export type DishRef = { _id: string; name: string; price: number };
+export type DishRef = { name: string; price: number };
 
 export type SeedHistoryOptions = {
   /** Instante de referencia del seed; "hoy" es el día de este instante. */
@@ -75,10 +76,6 @@ function createRandom(seed: number): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }
 
 /**
@@ -227,10 +224,9 @@ export async function seedHistory(options: SeedHistoryOptions): Promise<number> 
             revenue: 0,
           };
           line.quantity += quantity;
-          line.revenue = round2(line.revenue + dish.price * quantity);
+          line.revenue = roundCurrency(line.revenue + dish.price * quantity);
           products.set(dishCode, line);
           return {
-            menuItem: dish._id,
             dishCode,
             name: dish.name,
             price: dish.price,
@@ -240,7 +236,7 @@ export async function seedHistory(options: SeedHistoryOptions): Promise<number> 
         },
       );
 
-      const total = round2(
+      const total = roundCurrency(
         items.reduce((sum, item) => sum + item.price * item.quantity, 0),
       );
       revenue += total;
@@ -274,7 +270,7 @@ export async function seedHistory(options: SeedHistoryOptions): Promise<number> 
     await Order.insertMany(orders);
     await TablePayment.insertMany(payments);
 
-    const totalRevenue = round2(revenue);
+    const totalRevenue = roundCurrency(revenue);
     await Shift.create({
       startedAt: opening,
       endedAt: closing,
@@ -283,7 +279,7 @@ export async function seedHistory(options: SeedHistoryOptions): Promise<number> 
       totalRevenue,
       tablesPaid,
       guestsServed,
-      averageTicket: round2(totalRevenue / tablesPaid),
+      averageTicket: roundCurrency(totalRevenue / tablesPaid),
       products: [...products.values()].sort(
         (a, b) => b.quantity - a.quantity || b.revenue - a.revenue,
       ),

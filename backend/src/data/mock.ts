@@ -1,3 +1,4 @@
+import type { CategoryColor } from "../models/Category.js";
 import type { KitchenAlertType, OrderStatus } from "../models/Order.js";
 import type { NotificationType } from "../models/Notification.js";
 import type { StaffRole } from "../models/Staff.js";
@@ -8,14 +9,11 @@ import type {
 } from "../models/Table.js";
 import type {
   WallCornerKind,
+  WallIcon,
   WallRotation,
   WallShape,
+  ZoneSlug,
 } from "../models/Zone.js";
-
-/**
- * Snapshot inicial de Lumbre que `npm run seed` vuelca en MongoDB.
- * Los tiempos son relativos (`minutesAgo`) y se convierten a fechas al ejecutar el seed.
- */
 
 export type MockStaff = {
   name: string;
@@ -33,6 +31,7 @@ export type MockStaff = {
 export type MockCategory = {
   slug: string;
   name: string;
+  color: CategoryColor;
 };
 
 export type MockDish = {
@@ -40,7 +39,6 @@ export type MockDish = {
   name: string;
   price: number;
   categorySlug: string;
-  description: string;
   imageUrl: string;
   isAvailable: boolean;
 };
@@ -52,6 +50,7 @@ export type MockWall = {
   width: number;
   height: number;
   name?: string;
+  icon?: WallIcon;
   shape?: WallShape;
   rotation?: WallRotation;
   corners?: {
@@ -63,7 +62,7 @@ export type MockWall = {
 };
 
 export type MockZone = {
-  slug: string;
+  slug: ZoneSlug;
   name: string;
   walls: MockWall[];
 };
@@ -73,7 +72,7 @@ export type MockTable = {
   number: number;
   capacity: number;
   shape: TableShape;
-  zone: string;
+  zone: ZoneSlug;
   orientation?: TableOrientation;
   position: { x: number; y: number };
   state?: {
@@ -106,8 +105,6 @@ export type MockNotification = {
   minutesAgo: number;
   read: boolean;
   kitchenAlert?: KitchenAlertType;
-  /** Número de la ronda relacionada (se resuelve a su `_id` en el seed). */
-  roundNumber?: number;
 };
 
 const SQUARE_CORNERS = {
@@ -253,10 +250,10 @@ export const yesterdaySalesMock: MockClosedSale[] = [
 ];
 
 export const categoriesMock: MockCategory[] = [
-  { slug: "ENTRADAS", name: "Entradas" },
-  { slug: "PRINCIPALES", name: "Principales" },
-  { slug: "POSTRES", name: "Postres" },
-  { slug: "BEBIDAS", name: "Bebidas" },
+  { slug: "ENTRADAS", name: "Entradas", color: "latte" },
+  { slug: "PRINCIPALES", name: "Principales", color: "terracotta" },
+  { slug: "POSTRES", name: "Postres", color: "cacao" },
+  { slug: "BEBIDAS", name: "Bebidas", color: "blue" },
 ];
 
 export const dishesMock: MockDish[] = [
@@ -265,8 +262,6 @@ export const dishesMock: MockDish[] = [
     name: "Ceviche Clásico",
     price: 16.5,
     categorySlug: "ENTRADAS",
-    description:
-      "Pescado fresco del día en leche de tigre de ají limo, acompañado de camote glaseado, choclo desgranado y cancha serrana crujiente.",
     imageUrl: "/uploads/dishes/ceviche-clasico.png",
     isAvailable: true,
   },
@@ -275,8 +270,6 @@ export const dishesMock: MockDish[] = [
     name: "Causa Limeña de Pollo",
     price: 11,
     categorySlug: "ENTRADAS",
-    description:
-      "Papa amarilla prensada y sazonada con ají amarillo y limón, rellena de pollo deshilachado, palta y mayonesa casera.",
     imageUrl: "/uploads/dishes/causa-limena-pollo.png",
     isAvailable: true,
   },
@@ -285,8 +278,6 @@ export const dishesMock: MockDish[] = [
     name: "Anticuchos de Corazón",
     price: 13,
     categorySlug: "ENTRADAS",
-    description:
-      "Brochetas de corazón de res marinadas en ají panca y especias a la parrilla, servidas con papa dorada y choclo.",
     imageUrl: "/uploads/dishes/anticuchos.png",
     isAvailable: true,
   },
@@ -295,8 +286,6 @@ export const dishesMock: MockDish[] = [
     name: "Papa a la Huancaína",
     price: 9.5,
     categorySlug: "ENTRADAS",
-    description:
-      "Rodajas de papa cocida bañadas en crema suave de ají amarillo y queso fresco, decoradas con huevo duro y aceituna botija.",
     imageUrl: "/uploads/dishes/papa-huancaina.png",
     isAvailable: true,
   },
@@ -305,8 +294,6 @@ export const dishesMock: MockDish[] = [
     name: "Lomo Saltado Tradicional",
     price: 19,
     categorySlug: "PRINCIPALES",
-    description:
-      "Tiras de solomillo salteadas al wok a fuego alto con cebolla roja, tomate, ají amarillo y cilantro. Acompañado de papas fritas y arroz blanco.",
     imageUrl: "/uploads/dishes/lomo-saltado.png",
     isAvailable: true,
   },
@@ -315,8 +302,6 @@ export const dishesMock: MockDish[] = [
     name: "Ají de Gallina",
     price: 15.5,
     categorySlug: "PRINCIPALES",
-    description:
-      "Pechuga de pollo deshilachada en crema tersa de ají amarillo, nueces y queso parmesano. Servido con papa, arroz blanco y aceituna.",
     imageUrl: "/uploads/dishes/aji-de-gallina.png",
     isAvailable: true,
   },
@@ -325,8 +310,6 @@ export const dishesMock: MockDish[] = [
     name: "Arroz con Mariscos",
     price: 18,
     categorySlug: "PRINCIPALES",
-    description:
-      "Arroz meloso especiado con ají panca y vino blanco, salteado con langostinos, calamares y choros. Coronado con sarsa criolla.",
     imageUrl: "/uploads/dishes/arroz-mariscos.png",
     isAvailable: true,
   },
@@ -335,8 +318,6 @@ export const dishesMock: MockDish[] = [
     name: "Seco de Res con Frejoles",
     price: 17,
     categorySlug: "PRINCIPALES",
-    description:
-      "Guiso tradicional de res macerado en cilantro y chicha de jora, servido sobre frejoles canario cremosos y arroz.",
     imageUrl: "/uploads/dishes/seco-res.png",
     isAvailable: true,
   },
@@ -345,8 +326,6 @@ export const dishesMock: MockDish[] = [
     name: "Suspiro a la Limeña",
     price: 6.5,
     categorySlug: "POSTRES",
-    description:
-      "Manjar blanco cremoso de leche condensada y yemas, cubierto con merengue al oporto y canela en polvo.",
     imageUrl: "/uploads/dishes/suspiro-limeno.png",
     isAvailable: true,
   },
@@ -355,8 +334,6 @@ export const dishesMock: MockDish[] = [
     name: "Picarones Tradicionales",
     price: 6,
     categorySlug: "POSTRES",
-    description:
-      "Buñuelos crujientes de zapallo y camote fritos al momento, bañados en miel de chancaca con higo.",
     imageUrl: "/uploads/dishes/picarones.png",
     isAvailable: true,
   },
@@ -365,8 +342,6 @@ export const dishesMock: MockDish[] = [
     name: "Chicha Morada Artesanal (Jarra 1L)",
     price: 9,
     categorySlug: "BEBIDAS",
-    description:
-      "Bebida tradicional elaborada en casa con maíz morado, piña, manzana, canela y clavo de olor.",
     imageUrl: "/uploads/dishes/chicha-morada.png",
     isAvailable: true,
   },
@@ -375,8 +350,6 @@ export const dishesMock: MockDish[] = [
     name: "Pisco Sour Clásico",
     price: 9.5,
     categorySlug: "BEBIDAS",
-    description:
-      "Pisco Quebranta, zumo de lima recién exprimido, jarabe de goma, clara de huevo y gotas de amargo de Angostura.",
     imageUrl: "/uploads/dishes/pisco-sour.png",
     isAvailable: true,
   },
@@ -394,6 +367,7 @@ export const zonesMock: MockZone[] = [
         width: 30,
         height: 8,
         name: "Barra",
+        icon: "barra",
         shape: "rectangle",
         rotation: 0,
         corners: { nw: "square", ne: "square", se: "square", sw: "round" },
@@ -405,6 +379,7 @@ export const zonesMock: MockZone[] = [
         width: 20,
         height: 32,
         name: "Cocina",
+        icon: "cocina",
         shape: "rectangle",
         rotation: 0,
         corners: SQUARE_CORNERS,
@@ -416,6 +391,7 @@ export const zonesMock: MockZone[] = [
         width: 16,
         height: 28,
         name: "Baños",
+        icon: "banos",
         shape: "rectangle",
         rotation: 0,
         corners: SQUARE_CORNERS,
@@ -433,6 +409,7 @@ export const zonesMock: MockZone[] = [
         width: 96,
         height: 5,
         name: "Fachada",
+        icon: "muro",
         shape: "rectangle",
         rotation: 0,
         corners: SQUARE_CORNERS,
@@ -444,6 +421,7 @@ export const zonesMock: MockZone[] = [
         width: 80,
         height: 5,
         name: "Jardinera",
+        icon: "jardin",
         shape: "rectangle",
         rotation: 0,
         corners: { nw: "round", ne: "round", se: "round", sw: "round" },
@@ -790,11 +768,10 @@ export const notificationsMock: MockNotification[] = [
   {
     type: "incidencia_cocina",
     tableId: "I04",
-    message: "Falta producto: Ají de Gallina.",
+    message: "No pueden preparar un plato. Avisa a la mesa.",
     minutesAgo: 9,
     read: true,
     kitchenAlert: "falta_producto",
-    roundNumber: 1,
   },
   {
     type: "nuevo_pedido",
@@ -802,7 +779,6 @@ export const notificationsMock: MockNotification[] = [
     message: "Nueva ronda pendiente de confirmar.",
     minutesAgo: 6,
     read: false,
-    roundNumber: 4,
   },
   {
     type: "cuenta",
@@ -817,7 +793,6 @@ export const notificationsMock: MockNotification[] = [
     message: "Nueva ronda pendiente de confirmar.",
     minutesAgo: 2,
     read: false,
-    roundNumber: 5,
   },
   {
     type: "nuevo_pedido",
@@ -825,6 +800,5 @@ export const notificationsMock: MockNotification[] = [
     message: "Nueva ronda pendiente de confirmar.",
     minutesAgo: 1,
     read: false,
-    roundNumber: 6,
   },
 ];
