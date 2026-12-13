@@ -127,7 +127,7 @@ Cada mesa tiene un estado operativo. **La carta del QR solo funciona mientras la
 | `libre`      | Estado inicial, «Mesa lista» o cancelar una reserva        | Bloqueada    |
 | `reservada`  | Recepción reserva la mesa                                  | Bloqueada    |
 | `decidiendo` | Recepción sienta a los comensales o confirma la llegada    | Activa       |
-| `esperando`  | El cliente envía una ronda o el camarero manda una comanda | Activa       |
+| `esperando`  | Entra una ronda (del cliente, confirmada por el camarero, o comanda manual), también con la mesa ya servida | Activa       |
 | `servido`    | El camarero marca la mesa como servida                     | Activa       |
 | `cuenta`     | El cliente o el personal piden la cuenta                   | Activa       |
 | `limpiando`  | Recepción marca la mesa como pagada                        | Bloqueada    |
@@ -141,6 +141,7 @@ flowchart LR
   decidiendo --> esperando
   esperando --> servido
   esperando --> cuenta
+  servido --> esperando
   servido --> cuenta
   cuenta --> limpiando
   limpiando --> libre
@@ -148,11 +149,17 @@ flowchart LR
 
 El bloqueo se aplica en el servidor: las peticiones del cliente (ronda, ayuda y cuenta) devuelven `403` si la mesa no está abierta. La pantalla del cliente se actualiza al instante cuando cambia el estado.
 
+La API solo admite las transiciones del diagrama (`409` en cualquier otra): una mesa en `cuenta` solo sale hacia `limpiando`, que es el momento en que se registra el cobro. El estado `esperando` lo fija siempre el servidor al entrar una ronda y se difunde por socket a recepción y camarero.
+
+«Solicitar ayuda» y «Solicitar cuenta» tienen un tiempo de espera de 5 minutos por mesa, controlado en el servidor: una segunda petición antes de ese plazo devuelve `429` y no genera otro aviso al camarero. El plazo se reinicia al pasar la mesa a `limpiando` o `libre`.
+
+Para reservar una mesa, recepción rellena un formulario con el nombre, la hora y los comensales; la mesa solo pasa a `reservada` al confirmarlo, y el servidor rechaza con `400` una reserva sin nombre o con una hora no válida.
+
 ---
 
 ## Flujo operativo
 
-1. Recepción configura zonas y mesas en el plano y genera la tarjeta QR de cada mesa.
+1. Recepción coloca las mesas y los muros en las dos zonas del plano (interior y terraza) y genera la tarjeta QR de cada mesa.
 2. Recepción sienta a los comensales: la mesa pasa a `decidiendo` y su carta se activa.
 3. El comensal escanea el QR, abre `/mesa/:tableId` y envía una ronda. Llega aviso al camarero (`order:new` y notificación).
 4. El camarero confirma la ronda y esta llega al KDS (`order:status`). También puede rechazarla o ajustar cantidades.
@@ -344,7 +351,9 @@ Recepción genera la tarjeta QR de cada mesa desde el plano:
 2. Pulsa **Generar QR** y confirma.
 3. Se abre un modal con el PDF de la tarjeta, listo para imprimir o descargar (`lumbre-qr-mesa-NN.pdf`).
 
-La tarjeta lleva el logo de Lumbre, el QR en el centro y el número de la mesa. El QR apunta a `{origen de la página}/mesa/{número}`.
+La tarjeta lleva el logo de Lumbre, el QR en el centro y el número de la mesa. El QR apunta a `{origen de la página}/mesa/{número}?t={token}`.
+
+Cada mesa tiene un token secreto y fijo (`qrToken`) que solo recibe el rol `recepcion`. Las peticiones del cliente lo envían en la cabecera `x-mesa-token` y el socket del cliente lo envía al conectar; sin él, o con uno que no sea el de la mesa, el servidor responde `403` y la carta muestra «Escanea el código QR de tu mesa». Por eso escribir `/mesa/N` a mano no permite pedir.
 
 > **Importante:** el QR contiene el host desde el que abres Recepción. Para imprimir tarjetas válidas, abre Recepción con la dirección real del servidor (la IP de red en desarrollo o el dominio en producción), nunca con `localhost`; de lo contrario el móvil del cliente no podrá abrirlo.
 
@@ -413,37 +422,42 @@ Prefijo base: `/api`. Las rutas protegidas esperan la cabecera `Authorization: B
 | ------ | ---------------------- | --------------------------------------------------- |
 | `GET`  | `/health`              | Estado del API y de MongoDB                         |
 | `POST` | `/auth/pin`            | Login por PIN; devuelve el JWT y la ruta de destino |
+| `GET`  | `/settings/publico`    | Ajustes visibles sin sesión (formato de hora)       |
 | `GET`  | `/menu`                | Carta: categorías y platos                          |
-| `GET`  | `/plano`               | Plano de sala: mesas y muros                        |
-| `GET`  | `/rondas?tableNumber=` | Rondas de la visita actual de una mesa              |
-| `GET`  | `/mesas/:id/acceso`    | Indica si la carta de la mesa está habilitada       |
-| `POST` | `/mesas/:id/rondas`    | El cliente envía una ronda (mesa abierta)           |
-| `POST` | `/mesas/:id/ayuda`     | El cliente avisa a sala (mesa abierta)              |
-| `POST` | `/mesas/:id/cuenta`    | El cliente pide la cuenta (mesa abierta)            |
+| `GET`  | `/rondas?mesa=`        | Rondas de la visita actual de una mesa (exige token de QR) |
+| `GET`  | `/mesas/:id/acceso`    | Indica si la carta de la mesa está habilitada y cuándo podrá repetir ayuda y cuenta (exige token de QR) |
+| `POST` | `/mesas/:id/rondas`    | El cliente envía una ronda (mesa abierta, exige token de QR) |
+| `POST` | `/mesas/:id/ayuda`     | El cliente avisa a sala (mesa abierta, exige token de QR) |
+| `POST` | `/mesas/:id/cuenta`    | El cliente pide la cuenta (mesa abierta, exige token de QR) |
+
+El login por PIN se bloquea 15 minutos tras 10 PIN incorrectos seguidos desde una misma IP (`429`, «Comunícate con el administrador»). El servidor comprueba en cada petición que el empleado siga activo y toma su rol de la base de datos.
 
 ### Rutas del personal (JWT)
 
 | Método          | Ruta                                              | Descripción                                         |
 | --------------- | ------------------------------------------------- | --------------------------------------------------- |
-| `PUT`           | `/plano`                                          | Guarda el plano completo                            |
-| `POST`          | `/mesas/:id/estado`                               | Cambia el estado de una mesa                        |
-| `POST`          | `/mesas/liberar-limpias`                          | Pasa a libres las mesas en limpieza                 |
-| `POST`          | `/mesas/:id/rondas/manual`                        | Comanda manual del camarero, directa a cocina       |
-| `GET`           | `/rondas/pendientes`                              | Rondas por confirmar                                |
-| `POST`          | `/rondas/:id/confirmar` · `/rechazar`             | Confirma o rechaza una ronda                        |
-| `GET`           | `/cocina/tickets`                                 | Tickets en cocina y terminados                      |
-| `PATCH`         | `/rondas/:id/items/:itemId` · `/rondas/:id/alert` | Marca un plato como hecho o avisa de una incidencia |
-| `POST`          | `/rondas/:id/completar` · `/restaurar`            | Termina una ronda o la devuelve a cocina            |
-| `GET` · `PATCH` | `/avisos` · `/avisos/:id/leer`                    | Avisos de sala                                      |
-| `POST`          | `/turnos/cerrar`                                  | Cierra el turno (rol recepción)                     |
+| `GET`           | `/plano`                                          | Plano de sala, mesas y muros (recepción y camarero; el `qrToken` solo a recepción) |
+| `PUT`           | `/plano`                                          | Guarda la geometría del plano, sin tocar el estado de las mesas (recepción) |
+| `POST`          | `/mesas/:id/estado`                               | Cambia el estado de una mesa (recepción y camarero) |
+| `POST`          | `/mesas/liberar-limpias`                          | Pasa a libres las mesas en limpieza (recepción)     |
+| `POST`          | `/mesas/:id/rondas/manual`                        | Comanda manual, directa a cocina (camarero)         |
+| `GET`           | `/rondas/pendientes`                              | Rondas por confirmar (camarero)                     |
+| `POST`          | `/rondas/:id/confirmar` · `/rechazar`             | Confirma o rechaza una ronda (camarero)             |
+| `GET`           | `/cocina/tickets`                                 | Tickets en cocina y terminados (cocina)             |
+| `PATCH`         | `/rondas/:id/items/:itemId` · `/rondas/:id/alert` | Marca un plato como hecho o avisa de una incidencia (cocina) |
+| `POST`          | `/rondas/:id/completar` · `/restaurar`            | Termina una ronda o la devuelve a cocina (cocina)   |
+| `GET` · `PATCH` | `/avisos` · `/avisos/:id/leer`                    | Avisos de sala del día (camarero)                   |
+| `POST`          | `/turnos/cerrar`                                  | Cierra el día con el PIN de recepción o admin (recepción) |
+
+Los precios y nombres de los platos de una ronda salen siempre de la carta guardada, nunca del navegador.
 
 ### Rutas del backoffice (JWT con rol `backoffice`)
 
 | Grupo    | Rutas                                                                                                     |
 | -------- | --------------------------------------------------------------------------------------------------------- |
-| Resumen  | `GET /admin/resumen`                                                                                      |
-| Carta    | `GET`, `POST` y `PATCH /menu/categorias`; `POST` y `PATCH /menu/platos`; `POST /menu/platos/:code/imagen` |
-| Personal | `GET`, `POST` y `PATCH /staff`; `POST /staff/cocina/pin`; `POST /staff/:id/foto`                          |
+| Resumen  | `GET /admin/resumen` · `GET /admin/ventas`                                                                |
+| Carta    | `GET`, `POST`, `PATCH` y `DELETE /menu/categorias`; `POST`, `PATCH` y `DELETE /menu/platos`; `POST /menu/platos/:code/imagen` |
+| Personal | `GET`, `POST`, `PATCH` y `DELETE /staff`; `POST /staff/cocina/pin`; `POST /staff/:id/foto`                          |
 | Turnos   | `GET /turnos` y `GET /turnos/:id`                                                                         |
 | Ajustes  | `GET` y `PATCH /settings`                                                                                 |
 
@@ -460,6 +474,7 @@ Las imágenes de platos y del personal se sirven como estáticos bajo `/uploads/
 | El login dice «No hay conexión con el servidor»                | El backend no está en marcha o el puerto 3000 está bloqueado. Revisa `http://localhost:3000/api/health`                               |
 | La carta funciona en el PC pero no en el móvil                 | Abre la web con la IP de red del PC (no con `localhost`) y permite los puertos 3000 y 5173 en el firewall                             |
 | El QR abre `localhost` en el móvil                             | La tarjeta se generó desde una página abierta con `localhost`. Genera de nuevo el QR abriendo Recepción con la IP de red o el dominio |
+| La carta muestra «Escanea el código QR de tu mesa»             | Se abrió `/mesa/N` sin el token. Usa el QR de la tarjeta o el botón «Abrir carta» de Recepción, que ya lo incluyen                    |
 | La carta muestra «El menú aún no está disponible»              | La mesa está `libre`, `reservada` o `limpiando`. Recepción debe sentar a los comensales                                               |
 | Los datos de demostración no coinciden con los de las capturas | Ejecuta `npm run seed` en `backend/` (borra las colecciones)                                                                          |
 
