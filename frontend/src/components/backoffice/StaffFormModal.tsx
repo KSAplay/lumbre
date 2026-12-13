@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { User } from "lucide-react";
 import { mediaUrl } from "../../config/api";
+import { useObjectUrl } from "../../hooks/useObjectUrl";
 import { STAFF_ROLE_LABELS, STAFF_ROLE_OPTIONS } from "../../constants/staffRoles";
-import type { StaffRole } from "../../services/authService";
+import type { StaffRole } from "../../types/staff";
 import {
   createStaff,
   updateStaff,
@@ -40,7 +41,6 @@ export const StaffFormModal = ({
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const formKey = open ? (staff?.id ?? "new") : "";
   const [appliedKey, setAppliedKey] = useState("");
@@ -52,7 +52,6 @@ export const StaffFormModal = ({
     setPhone(staff?.phone ?? "");
     setPin("");
     setFile(null);
-    setPreview(staff?.imageUrl ? mediaUrl(staff.imageUrl) : null);
   }
 
   if (!open && appliedKey) {
@@ -62,12 +61,9 @@ export const StaffFormModal = ({
   const isKitchen = role === "cocina";
   const pinRequired = !isKitchen && (!staff || staff.role === "cocina");
 
-  useEffect(() => {
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+  const filePreview = useObjectUrl(file);
+  const preview =
+    filePreview ?? (staff?.imageUrl ? mediaUrl(staff.imageUrl) : null);
 
   const handleSubmit = async () => {
     const trimmed = name.trim();

@@ -4,8 +4,9 @@ import { HttpError } from "./httpError.js";
 import { hashPin, verifyPin } from "./password.js";
 
 /**
- * Comprueba que el PIN no choque con otro empleado activo de un rol distinto.
- * Los de cocina pueden compartir PIN entre sí.
+ * Comprueba que el PIN no choque con el de otro empleado, esté activo o no.
+ * El PIN de un empleado desactivado sigue reservado, de modo que reactivarlo
+ * nunca produce dos PIN iguales. Los de cocina pueden compartir PIN entre sí.
  *
  * @param pin - PIN de 4 dígitos en claro.
  * @param role - Rol del empleado que va a usar el PIN.
@@ -17,7 +18,7 @@ export async function assertPinAvailable(
   role: StaffRole,
   excludeId?: string,
 ): Promise<void> {
-  const staffList = await Staff.find({ active: true }).select("+pinHash role");
+  const staffList = await Staff.find().select("+pinHash role");
 
   for (const staff of staffList) {
     if (excludeId && String(staff._id) === excludeId) continue;

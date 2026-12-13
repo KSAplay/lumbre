@@ -1,6 +1,5 @@
 import { apiFormRequest, apiRequest } from "../config/api";
-import type { StaffRole } from "./authService";
-import type { StaffMember } from "../types/staff";
+import type { StaffMember, StaffRole } from "../types/staff";
 
 export type StaffPayload = {
   name: string;
@@ -47,6 +46,17 @@ export async function updateStaff(
     body: JSON.stringify(payload),
   });
   return data.staff;
+}
+
+/**
+ * Elimina definitivamente a un empleado sin actividad registrada.
+ *
+ * @throws ApiError 409 si es el propio usuario, el último administrador activo
+ * o tiene cierres o cobros en el historial.
+ * @throws Error si no existe o falla la red.
+ */
+export async function deleteStaff(id: string): Promise<void> {
+  await apiRequest<{ ok: boolean }>(`/staff/${id}`, { method: "DELETE" });
 }
 
 /**

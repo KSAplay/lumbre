@@ -6,6 +6,8 @@ import {
   Staff,
   type StaffRole,
 } from "../models/Staff.js";
+import { Shift } from "../models/Shift.js";
+import { TablePayment } from "../models/TablePayment.js";
 import { removeUploadedFile } from "../middleware/upload.middleware.js";
 import { HttpError } from "../utils/httpError.js";
 import { hashPin } from "../utils/password.js";
@@ -79,6 +81,11 @@ function parsePhone(value: unknown): string {
   return digits;
 }
 
+/**
+ * Asegura que haya al menos otro administrador activo.
+ * @param excludeId ID del administrador a excluir.
+ * @throws HttpError 409 si no hay otro administrador activo.
+ */
 async function ensureAnotherAdmin(excludeId: string): Promise<void> {
   const others = await Staff.countDocuments({
     role: "backoffice",
@@ -88,7 +95,7 @@ async function ensureAnotherAdmin(excludeId: string): Promise<void> {
   if (others === 0) {
     throw new HttpError(
       409,
-      "No se puede desactivar al último administrador",
+      "No se puede quitar el acceso al último administrador",
     );
   }
 }
@@ -159,12 +166,20 @@ export async function patchStaff(req: Request, res: Response): Promise<void> {
     req.body?.role !== undefined ? parseRole(req.body.role) : staff.role;
   const roleChanged = nextRole !== staff.role;
 
-  if (typeof req.body?.active === "boolean") {
-    if (req.body.active === false && staff.role === "backoffice") {
-      await ensureAnotherAdmin(id);
-    }
-    staff.active = req.body.active;
+  const nextActive =
+    typeof req.body?.active === "boolean"
+      ? req.body.active
+      : staff.active !== false;
+
+  /** Solo un administrador activo que deja de serlo puede dejar el sistema sin acceso al backoffice. */
+  const losesAdminAccess =
+    staff.role === "backoffice" &&
+    staff.active !== false &&
+    (nextRole !== "backoffice" || !nextActive);
+  if (losesAdminAccess) {
+    await ensureAnotherAdmin(id);
   }
+  staff.active = nextActive;
 
   const pinRaw =
     typeof req.body?.pin === "string" ? req.body.pin.trim() : "";
@@ -191,6 +206,55 @@ export async function patchStaff(req: Request, res: Response): Promise<void> {
   await staff.save();
   emitTo([SOCKET_ROOMS.backoffice], SOCKET_EVENTS.STAFF_UPDATED, { ok: true });
   res.json({ staff: mapStaff(staff) });
+}
+
+/**
+ * Elimina definitivamente a un empleado sin actividad registrada.
+ *
+ * Un empleado que ya ha cerrado un día o cobrado una mesa queda referenciado en
+ * el historial, así que solo puede desactivarse. Tampoco se admite que un
+ * administrador se elimine a sí mismo ni que desaparezca el último administrador
+ * activo. Al borrarlo se elimina también su foto y su PIN vuelve a quedar libre.
+ *
+ * @throws HttpError 404 si el empleado no existe.
+ * @throws HttpError 409 si es el propio usuario, el último administrador activo
+ * o tiene actividad registrada.
+ */
+export async function deleteStaff(req: Request, res: Response): Promise<void> {
+  const id = String(req.params.id ?? "");
+  if (!mongoose.isValidObjectId(id)) {
+    throw new HttpError(404, "Empleado no encontrado");
+  }
+
+  const staff = await Staff.findById(id);
+  if (!staff) {
+    throw new HttpError(404, "Empleado no encontrado");
+  }
+
+  if (req.staff?.id === id) {
+    throw new HttpError(409, "No puedes eliminar tu propio usuario");
+  }
+
+  if (staff.role === "backoffice" && staff.active !== false) {
+    await ensureAnotherAdmin(id);
+  }
+
+  const [closedShift, registeredPayment] = await Promise.all([
+    Shift.exists({ closedBy: staff._id }),
+    TablePayment.exists({ paidBy: staff._id }),
+  ]);
+  if (closedShift || registeredPayment) {
+    throw new HttpError(
+      409,
+      "Tiene actividad registrada (cierres o cobros). Desactívalo para conservar el historial.",
+    );
+  }
+
+  await staff.deleteOne();
+  await removeUploadedFile(staff.imageUrl);
+
+  emitTo([SOCKET_ROOMS.backoffice], SOCKET_EVENTS.STAFF_UPDATED, { ok: true });
+  res.json({ ok: true, message: "Empleado eliminado" });
 }
 
 /**

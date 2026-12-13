@@ -1,20 +1,25 @@
 import { useEffect, useState } from "react";
-import { Plus, User, Users } from "lucide-react";
+import { Pencil, Plus, Trash2, User, Users } from "lucide-react";
 import { ConfirmModal } from "../ui/ConfirmModal";
 import { LoadErrorState } from "../ui/LoadErrorState";
-import { mediaUrl } from "../../config/api";
+import { getStaffSession, mediaUrl } from "../../config/api";
 import {
   STAFF_ROLE_ICONS,
   STAFF_ROLE_LABELS,
 } from "../../constants/staffRoles";
-import { listStaff, updateStaff } from "../../services/staffService";
+import {
+  deleteStaff,
+  listStaff,
+  updateStaff,
+} from "../../services/staffService";
 import { SOCKET_EVENTS } from "../../services/socketEvents";
 import { useSocketRefresh } from "../../hooks/useSocketRefresh";
 import type { StaffMember } from "../../types/staff";
+import { Tag } from "../ui/Tag";
 import { StaffFormModal } from "./StaffFormModal";
 
 /**
- * Gestión de personal: alta, edición, foto y desactivación.
+ * Gestión de personal: alta, edición, foto, desactivación y eliminación.
  */
 
 /** Agrupa un móvil de 9 dígitos para leerlo en la tabla. */
@@ -42,6 +47,8 @@ export const AdminStaffPanel = ({
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<StaffMember | null>(null);
   const [toToggle, setToToggle] = useState<StaffMember | null>(null);
+  const [toDelete, setToDelete] = useState<StaffMember | null>(null);
+  const currentStaffId = getStaffSession()?.id;
 
   /** Recarga el listado tras crear o editar un empleado. */
   const refreshStaff = async () => {
@@ -107,6 +114,25 @@ export const AdminStaffPanel = ({
     }
   };
 
+  /** Elimina al empleado; el servidor rechaza el borrado si tiene historial. */
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    try {
+      await deleteStaff(toDelete.id);
+      setStaff((prev) => prev.filter((member) => member.id !== toDelete.id));
+      onFeedback(`${toDelete.name} ha sido eliminado.`, "green");
+    } catch (err) {
+      onFeedback(
+        err instanceof Error
+          ? err.message
+          : "No se pudo eliminar al empleado.",
+        "red",
+      );
+    } finally {
+      setToDelete(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="animate-pulse rounded-lg bg-canvas-white p-6 shadow-sm ring-1 ring-slate-50">
@@ -162,7 +188,7 @@ export const AdminStaffPanel = ({
               return (
                 <tr
                   key={member.id}
-                  className="border-b border-slate-50 transition-colors duration-200 last:border-b-0 hover:bg-latte-100"
+                  className="border-b border-slate-50 transition-colors duration-200 last:border-b-0 hover:bg-canvas-muted"
                 >
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
@@ -199,28 +225,12 @@ export const AdminStaffPanel = ({
                     {formatHiredOn(member.createdAt)}
                   </td>
                   <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                        member.active
-                          ? "bg-toast-green-soft text-toast-green"
-                          : "bg-canvas-muted text-text-muted"
-                      }`}
-                    >
+                    <Tag color={member.active ? "green" : "none"}>
                       {member.active ? "Activo" : "Inactivo"}
-                    </span>
+                    </Tag>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditing(member);
-                          setModalOpen(true);
-                        }}
-                        className="cursor-pointer rounded-lg bg-latte-100 px-3 py-1.5 text-xs font-bold text-latte-500 ring-1 ring-latte-300 transition-transform active:scale-95"
-                      >
-                        Editar
-                      </button>
+                    <div className="flex items-center justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => setToToggle(member)}
@@ -232,6 +242,33 @@ export const AdminStaffPanel = ({
                       >
                         {member.active ? "Desactivar" : "Reactivar"}
                       </button>
+                      <div className="flex gap-1">
+                        <button
+                          type="button"
+                          aria-label="Editar"
+                          onClick={() => {
+                            setEditing(member);
+                            setModalOpen(true);
+                          }}
+                          className="flex size-9 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-toast-latte-soft hover:text-toast-latte"
+                        >
+                          <Pencil className="size-4" strokeWidth={2.2} />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Eliminar"
+                          title={
+                            member.id === currentStaffId
+                              ? "No puedes eliminar tu propia cuenta"
+                              : undefined
+                          }
+                          disabled={member.id === currentStaffId}
+                          onClick={() => setToDelete(member)}
+                          className="flex size-9 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-toast-red-soft hover:text-toast-red disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-muted"
+                        >
+                          <Trash2 className="size-4" strokeWidth={2.2} />
+                        </button>
+                      </div>
                     </div>
                   </td>
                 </tr>
@@ -272,6 +309,18 @@ export const AdminStaffPanel = ({
         cancelLabel="Cancelar"
         onCancel={() => setToToggle(null)}
         onConfirm={() => void confirmToggle()}
+      />
+
+      <ConfirmModal
+        open={Boolean(toDelete)}
+        tone="terracotta"
+        icon={<Trash2 className="size-8" strokeWidth={2} />}
+        title={`¿Eliminar a ${toDelete?.name ?? ""}?`}
+        description="Se borrará de forma definitiva. Solo es posible si aún no ha cerrado días ni cobrado mesas; si ya tiene actividad, desactívalo."
+        confirmLabel="Eliminar"
+        cancelLabel="Cancelar"
+        onCancel={() => setToDelete(null)}
+        onConfirm={() => void confirmDelete()}
       />
     </div>
   );

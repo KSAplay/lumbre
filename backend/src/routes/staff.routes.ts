@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   createStaff,
+  deleteStaff,
   listStaff,
   patchStaff,
   setKitchenPin,
@@ -26,6 +27,10 @@ staffRouter.post("/cocina/pin", ...adminOnly, (req, res, next) => {
 
 staffRouter.patch("/:id", ...adminOnly, (req, res, next) => {
   void patchStaff(req, res).catch(next);
+});
+
+staffRouter.delete("/:id", ...adminOnly, (req, res, next) => {
+  void deleteStaff(req, res).catch(next);
 });
 
 staffRouter.post("/:id/foto", ...adminOnly, (req, res, next) => {
