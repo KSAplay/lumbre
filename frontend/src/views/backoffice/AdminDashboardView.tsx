@@ -16,8 +16,10 @@ import { UserMenu, type UserMenuItem } from "../../components/ui/UserMenu";
 import { useToast } from "../../components/ui/useToast";
 import { clearStaffToken } from "../../config/api";
 import { connectStaff, disconnectSocket } from "../../services/socketClient";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 
 export const AdminDashboardView = () => {
+  useDocumentTitle("Backoffice");
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [section, setSection] = useState<AdminSection>("dashboard");

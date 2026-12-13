@@ -1,7 +1,9 @@
 import { useNavigate } from "react-router";
 import { ArrowLeft, MapPinOff } from "lucide-react";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 
 export const NotFoundView = () => {
+  useDocumentTitle("Página no encontrada");
   const navigate = useNavigate();
 
   return (
