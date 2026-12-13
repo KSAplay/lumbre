@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import { KITCHEN_ALERTS } from "../../constants/kitchenAlerts";
 import { WAITER_NOTIFICATIONS } from "../../constants/waiterNotifications";
 import type { WaiterNotification } from "../../types/waiter";
-import { formatAppTime } from "../../utils/dateTime";
+import { formatAppTime, useUse12HourClock } from "../../utils/dateTime";
 import { formatStatusElapsed } from "../../utils/tableTime";
 
 type WaiterNotificationItemProps = {
@@ -16,6 +16,7 @@ export const WaiterNotificationItem = ({
   nowMs,
   onOpen,
 }: WaiterNotificationItemProps) => {
+  useUse12HourClock();
   const config = WAITER_NOTIFICATIONS[notification.type];
   const kitchenConfig = notification.kitchenAlert
     ? KITCHEN_ALERTS[notification.kitchenAlert]
@@ -23,6 +24,7 @@ export const WaiterNotificationItem = ({
   const Icon = kitchenConfig?.icon ?? config.icon;
   const iconBg = kitchenConfig?.bg ?? config.iconBg;
   const title = kitchenConfig?.label ?? config.label;
+  const message = notification.message;
   const unread = !notification.read;
   const elapsedSeconds = (nowMs - notification.createdAt.getTime()) / 1000;
 
@@ -65,11 +67,11 @@ export const WaiterNotificationItem = ({
             </span>
           </div>
           <p
-            className={`mt-0.5 truncate text-[13px] transition-colors duration-300 ${
-              unread ? "text-text-muted" : "text-slate-100"
-            }`}
+            className={`mt-0.5 text-[13px] transition-colors duration-300 ${
+              kitchenConfig ? "line-clamp-2" : "truncate"
+            } ${unread ? "text-text-muted" : "text-slate-100"}`}
           >
-            {notification.message}
+            {message}
           </p>
           <p className="mt-0.5 text-[11px] font-medium text-slate-100 tabular-nums">
             {formatAppTime(notification.createdAt)} · hace{" "}

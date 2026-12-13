@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
-// Formato 12h / 24h: USE_12_HOUR_CLOCK en utils/dateTime.ts (TODO: vendrá de BBDD)
-import { formatAppDate, formatAppTime } from "../../utils/dateTime";
+import {
+  formatAppDate,
+  formatAppTime,
+  useUse12HourClock,
+} from "../../utils/dateTime";
 
 type LiveDateTimeProps = {
   className?: string;
@@ -15,6 +18,7 @@ export const LiveDateTime = ({
   layout = "stacked",
   showSeconds = true,
 }: LiveDateTimeProps) => {
+  useUse12HourClock();
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {

@@ -1,11 +1,58 @@
+import { useSyncExternalStore } from "react";
+
+/** Clave de localStorage con la última preferencia conocida ("12" o "24"). */
+const CLOCK_STORAGE_KEY = "lumbre_clock_format";
+
 /**
- * Indica si se debe usar el formato de 12 horas.
- * Cambiar esta constante actualiza la hora en todo el proyecto (reloj, reservas, etc.).
+ * Lee la preferencia guardada en este dispositivo para pintar el formato
+ * correcto antes de que responda el servidor.
  *
- * TODO: sustituir por el valor cargado desde la configuración del restaurante en BBDD
- * (p. ej. al hidratar el store / contexto de settings al arrancar la app).
+ * @returns `false` solo si se guardó el formato de 24 horas.
  */
-export const USE_12_HOUR_CLOCK = true;
+const readCachedClock = (): boolean => {
+  try {
+    return localStorage.getItem(CLOCK_STORAGE_KEY) !== "24";
+  } catch {
+    return true;
+  }
+};
+
+/** Formato vigente: `true` para 12 horas. La fuente de verdad es la BBDD. */
+let use12HourClock = readCachedClock();
+const clockListeners = new Set<() => void>();
+
+/**
+ * Fija el formato horario de toda la aplicación y avisa a los componentes
+ * suscritos con {@link useUse12HourClock}.
+ *
+ * @param value - `true` para 12 horas, `false` para 24 horas.
+ */
+export const setUse12HourClock = (value: boolean) => {
+  if (value === use12HourClock) return;
+  use12HourClock = value;
+  try {
+    localStorage.setItem(CLOCK_STORAGE_KEY, value ? "12" : "24");
+  } catch {
+    /* sin almacenamiento disponible: solo se pierde la caché local */
+  }
+  for (const listener of clockListeners) listener();
+};
+
+/**
+ * Suscribe el componente al formato horario para que se repinte al cambiar.
+ *
+ * @returns `true` si la hora se muestra en 12 horas.
+ */
+export const useUse12HourClock = () =>
+  useSyncExternalStore(
+    (listener) => {
+      clockListeners.add(listener);
+      return () => {
+        clockListeners.delete(listener);
+      };
+    },
+    () => use12HourClock,
+  );
 
 /**
  * Formatea una fecha a un formato de fecha global.
@@ -32,7 +79,7 @@ export const formatAppTime = (
 ) => {
   const { showSeconds = false } = options;
 
-  if (USE_12_HOUR_CLOCK) {
+  if (use12HourClock) {
     return date.toLocaleTimeString("es-ES", {
       hour: "numeric",
       minute: "2-digit",
@@ -48,6 +95,14 @@ export const formatAppTime = (
     hour12: false,
   });
 };
+
+/**
+ * Formatea fecha y hora cortas con el formato horario global.
+ * @param date - La fecha a formatear
+ * @returns La fecha (`dd/mm/aaaa`) y la hora con segundos, en 12 o 24 horas
+ */
+export const formatAppDateTime = (date: Date) =>
+  `${date.toLocaleDateString("es-ES")}, ${formatAppTime(date, { showSeconds: true })}`;
 
 /**
  * Formatea una hora almacenada en 24h ("HH:mm" o "H:mm") con el formato global.

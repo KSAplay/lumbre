@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FileSpreadsheet, FileText } from "lucide-react";
 import type { ShiftDetail } from "../../types/shift";
+import { formatAppDateTime, useUse12HourClock } from "../../utils/dateTime";
 import { formatEuro } from "../../utils/money";
 import { downloadShiftExcel } from "../../utils/shiftExport";
 import { AdminDialog } from "./AdminDialog";
@@ -20,13 +21,14 @@ export const ShiftDetailModal = ({
   shift,
   onClose,
 }: ShiftDetailModalProps) => {
+  useUse12HourClock();
   const [pdfOpen, setPdfOpen] = useState(false);
 
   if (!shift) {
     return null;
   }
 
-  const range = `${shift.startedAt.toLocaleString("es-ES")} — ${shift.endedAt.toLocaleString("es-ES")}`;
+  const range = `${formatAppDateTime(shift.startedAt)} — ${formatAppDateTime(shift.endedAt)}`;
 
   return (
     <>

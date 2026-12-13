@@ -16,12 +16,12 @@ import {
 } from "lucide-react";
 import {
   statusShowsElapsed,
-  TABLE_STATUS_HEX,
+  TABLE_STATUS_COLOR,
   TABLE_STATUS_LABELS,
 } from "../../constants/tableStatus";
 import type { TableNodeData, TableStatus } from "../../types/table";
 import { darkenColor } from "../../utils/color";
-import { formatStoredTime } from "../../utils/dateTime";
+import { formatStoredTime, useUse12HourClock } from "../../utils/dateTime";
 import {
   elapsedSecondsSince,
   formatStatusElapsed,
@@ -121,6 +121,7 @@ export const WaiterTableSheet = ({
   onClose,
   onAction,
 }: WaiterTableSheetProps) => {
+  useUse12HourClock();
   const open = table !== null;
   const [shownTable, setShownTable] = useState<TableNodeData | null>(table);
   const [entered, setEntered] = useState(false);
@@ -154,7 +155,7 @@ export const WaiterTableSheet = ({
   const showElapsed = statusShowsElapsed(shownTable.status);
   const guests =
     shownTable.guestCount > 0 ? shownTable.guestCount : shownTable.capacity;
-  const titleAccent = darkenColor(TABLE_STATUS_HEX[shownTable.status], 0.32);
+  const titleAccent = darkenColor(TABLE_STATUS_COLOR[shownTable.status], 0.32);
 
   return (
     <div

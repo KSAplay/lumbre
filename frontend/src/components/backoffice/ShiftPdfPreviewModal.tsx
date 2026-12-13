@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, FileText } from "lucide-react";
 import type { ShiftDetail } from "../../types/shift";
+import { formatAppDateTime, useUse12HourClock } from "../../utils/dateTime";
 import { buildShiftPdfBlob, shiftPdfFileName } from "../../utils/shiftExport";
 import { LoadErrorState } from "../ui/LoadErrorState";
 import { AdminDialog } from "./AdminDialog";
@@ -29,28 +30,26 @@ export const ShiftPdfPreviewModal = ({
   shift,
   onClose,
 }: ShiftPdfPreviewModalProps) => {
+  useUse12HourClock();
   const [preview, setPreview] = useState<PdfPreview | null>(null);
   const objectUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!open || !shift) return;
 
-    let cancelled = false;
+    /** Se genera en otra tarea para que el esqueleto de carga llegue a pintarse. */
+    const timer = window.setTimeout(() => {
+      try {
+        const url = URL.createObjectURL(buildShiftPdfBlob(shift));
+        if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = url;
+        setPreview({ shiftId: shift.id, url });
+      } catch {
+        setPreview({ shiftId: shift.id, url: null });
+      }
+    }, 0);
 
-    try {
-      const blob = buildShiftPdfBlob(shift);
-      if (cancelled) return;
-      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
-      const url = URL.createObjectURL(blob);
-      objectUrlRef.current = url;
-      setPreview({ shiftId: shift.id, url });
-    } catch {
-      if (!cancelled) setPreview({ shiftId: shift.id, url: null });
-    }
-
-    return () => {
-      cancelled = true;
-    };
+    return () => window.clearTimeout(timer);
   }, [open, shift]);
 
   useEffect(
@@ -93,7 +92,7 @@ export const ShiftPdfPreviewModal = ({
           />
         ) : pdfUrl ? (
           <iframe
-            title={`PDF del turno cerrado el ${shift.endedAt.toLocaleString("es-ES")}`}
+            title={`PDF del turno cerrado el ${formatAppDateTime(shift.endedAt)}`}
             src={`${pdfUrl}#view=Fit&navpanes=0&scrollbar=0`}
             className="h-full w-full rounded-lg border-0 bg-canvas-muted"
           />

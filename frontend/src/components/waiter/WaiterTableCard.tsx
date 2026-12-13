@@ -6,7 +6,7 @@ import {
   TABLE_STATUS_LABELS,
 } from "../../constants/tableStatus";
 import type { TableNodeData } from "../../types/table";
-import { formatStoredTime } from "../../utils/dateTime";
+import { formatStoredTime, useUse12HourClock } from "../../utils/dateTime";
 import {
   elapsedSecondsSince,
   formatStatusElapsed,
@@ -27,6 +27,7 @@ export const WaiterTableCard = ({
   hasAlert = false,
   onSelect,
 }: WaiterTableCardProps) => {
+  useUse12HourClock();
   const StatusIcon = TABLE_STATUS_ICONS[table.status];
   const showElapsed = statusShowsElapsed(table.status);
   const guests = table.guestCount > 0 ? table.guestCount : table.capacity;

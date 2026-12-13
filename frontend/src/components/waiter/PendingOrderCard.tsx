@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import type { PendingOrder } from "../../types/waiter";
-import { formatAppTime } from "../../utils/dateTime";
+import { formatAppTime, useUse12HourClock } from "../../utils/dateTime";
 import { formatStatusElapsed } from "../../utils/tableTime";
 
 type PendingOrderCardProps = {
@@ -54,6 +54,7 @@ export const PendingOrderCard = ({
   onConfirm,
   onExited,
 }: PendingOrderCardProps) => {
+  useUse12HourClock();
   const [editing, setEditing] = useState(false);
 
   const elapsedSeconds = (nowMs - order.sentAt.getTime()) / 1000;

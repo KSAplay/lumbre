@@ -5,6 +5,7 @@ import { getShift, listShifts } from "../../services/shiftService";
 import { SOCKET_EVENTS } from "../../services/socketEvents";
 import { useSocketRefresh } from "../../hooks/useSocketRefresh";
 import type { ShiftDetail } from "../../types/shift";
+import { formatAppDateTime, useUse12HourClock } from "../../utils/dateTime";
 import { formatEuro } from "../../utils/money";
 import { downloadShiftExcel } from "../../utils/shiftExport";
 import { ShiftDetailModal } from "./ShiftDetailModal";
@@ -18,6 +19,7 @@ export const AdminHistoryPanel = ({
 }: {
   onFeedback: (message: string, tone: "green" | "red") => void;
 }) => {
+  useUse12HourClock();
   const [shifts, setShifts] = useState<ShiftDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -103,7 +105,7 @@ export const AdminHistoryPanel = ({
         {shifts.length === 0 ? (
           <p className="px-4 py-12 text-center text-sm text-text-muted">
             Aún no hay cierres de turno. Recepción los genera con «Finalizar
-            turno».
+            día».
           </p>
         ) : (
           <table className="w-full min-w-180 text-left text-sm">
@@ -123,7 +125,7 @@ export const AdminHistoryPanel = ({
                   className="border-b border-slate-50 transition-colors duration-200 last:border-b-0 hover:bg-latte-100"
                 >
                   <td className="px-4 py-3 font-semibold text-text-main">
-                    {shift.endedAt.toLocaleString("es-ES")}
+                    {formatAppDateTime(shift.endedAt)}
                   </td>
                   <td className="px-4 py-3 text-text-muted">
                     {shift.closedByName}

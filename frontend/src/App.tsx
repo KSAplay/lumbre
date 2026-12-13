@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route } from "react-router";
+import { ClockFormatSync } from "./components/ui/ClockFormatSync";
 import { ToastProvider } from "./components/ui/ToastProvider";
 import { CustomerMenuView } from "./views/customer/CustomerMenuView";
 import { AdminDashboardView } from "./views/backoffice/AdminDashboardView";
@@ -12,6 +13,7 @@ import { NotFoundView } from "./views/NotFoundView";
 export default function App() {
   return (
     <ToastProvider>
+      <ClockFormatSync />
       <BrowserRouter>
         <Routes>
           {/* Rutas públicas */}

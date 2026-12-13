@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type AnimationEvent } from "react";
 import { BellRing, Check, CheckCheck, SquareText, Undo2 } from "lucide-react";
 import { KITCHEN_ALERTS } from "../../constants/kitchenAlerts";
 import type { KitchenTicket } from "../../types/kitchen";
-import { formatAppTime } from "../../utils/dateTime";
+import { formatAppTime, useUse12HourClock } from "../../utils/dateTime";
 
 type KitchenTicketCardProps = {
   ticket: KitchenTicket;
@@ -60,6 +60,7 @@ export const KitchenTicketCard = ({
   onComplete,
   onRestore,
 }: KitchenTicketCardProps) => {
+  useUse12HourClock();
   const [phase, setPhase] = useState<Phase>("idle");
   // Se activa tras el primer paint para que la animación CSS también dispare en altas dinámicas
   const [enterActive, setEnterActive] = useState(false);

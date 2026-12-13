@@ -12,6 +12,8 @@ const settingsSchema = new Schema(
       trim: true,
       default: "Lumbre",
     },
+    /** `true` muestra la hora en formato de 12 horas; `false`, en 24 horas. */
+    use12HourClock: { type: Boolean, default: true },
     /**
      * Hash del PIN compartido de cocina.
      * No sale en las respuestas de ajustes.
