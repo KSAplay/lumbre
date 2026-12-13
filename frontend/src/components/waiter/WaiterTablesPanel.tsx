@@ -5,6 +5,7 @@ import {
   TABLE_STATUS_DOT,
   TABLE_STATUS_LABELS,
 } from "../../constants/tableStatus";
+import { ZONE_TABS as FLOOR_ZONES } from "../../constants/floorPlan";
 import type { TableNodeData, TableStatus, ZoneId } from "../../types/table";
 import { WaiterTableCard } from "./WaiterTableCard";
 
@@ -12,8 +13,7 @@ type ZoneFilter = ZoneId | "all";
 
 const ZONE_TABS: { id: ZoneFilter; label: string }[] = [
   { id: "all", label: "Todas" },
-  { id: "interior", label: "Interior" },
-  { id: "terraza", label: "Terraza" },
+  ...FLOOR_ZONES,
 ];
 
 type WaiterTablesPanelProps = {

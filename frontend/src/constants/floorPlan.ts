@@ -1,4 +1,10 @@
-import type { TableShape } from "../types/table";
+import type { TableShape, ZoneId } from "../types/table";
+
+/** Zonas del plano, en el orden de las pestañas. */
+export const ZONE_TABS: { id: ZoneId; label: string }[] = [
+  { id: "interior", label: "Interior" },
+  { id: "terraza", label: "Terraza" },
+];
 
 /** Máximo de comensales por mesa */
 export const MAX_TABLE_GUESTS = 20;

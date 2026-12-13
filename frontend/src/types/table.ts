@@ -1,3 +1,5 @@
+import type { WallIconId } from "../constants/wallIcons";
+
 /** Formas visuales de mesa en el mapa de sala */
 export type TableShape = "square" | "circle" | "rectangle";
 
@@ -44,6 +46,8 @@ export interface TableNodeData {
   statusChangedAt: number;
   currentSessionId?: string;
   reservation?: TableReservationInfo;
+  /** Token del QR de la mesa; el servidor solo lo envía a recepción. */
+  qrToken?: string;
 }
 
 /** Forma del cuerpo del muro */
@@ -71,6 +75,8 @@ export interface FloorWallData {
   width: number;
   height: number;
   name?: string;
+  /** Icono junto al nombre; sin él, el muro no muestra icono. */
+  icon?: WallIconId;
   shape?: WallShape;
   rotation?: WallRotation;
   corners?: WallCorners;
@@ -80,8 +86,3 @@ export interface FloorWallData {
 export type FloorSelection =
   | { kind: "table"; id: string }
   | { kind: "wall"; id: string };
-
-export {
-  ALL_TABLE_STATUSES,
-  TABLE_STATUS_LABELS,
-} from "../constants/tableStatus";

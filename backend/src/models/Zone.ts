@@ -1,8 +1,38 @@
 import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
 
+/** Zonas del plano. Son fijas: Interior y Terraza. */
+export const ZONE_SLUGS = ["interior", "terraza"] as const;
+export type ZoneSlug = (typeof ZONE_SLUGS)[number];
+
 /** Formas de muro del plano (opciones de UI, no contenido de negocio). */
 export const WALL_SHAPES = ["rectangle", "circle"] as const;
 export type WallShape = (typeof WALL_SHAPES)[number];
+
+/**
+ * Iconos que puede llevar un muro del plano (identificadores del catálogo del
+ * frontend `constants/wallIcons.ts`; mantener ambas listas iguales).
+ */
+export const WALL_ICONS = [
+  "muro",
+  "barra",
+  "cocina",
+  "banos",
+  "entrada",
+  "recepcion",
+  "caja",
+  "almacen",
+  "bodega",
+  "escaleras",
+  "ascensor",
+  "fumadores",
+  "accesible",
+  "infantil",
+  "salon",
+  "terraza",
+  "jardin",
+  "musica",
+] as const;
+export type WallIcon = (typeof WALL_ICONS)[number];
 
 export const WALL_CORNER_KINDS = ["square", "round", "cut"] as const;
 export type WallCornerKind = (typeof WALL_CORNER_KINDS)[number];
@@ -32,6 +62,7 @@ const floorWallSchema = new Schema(
     width: { type: Number, required: true, min: 0 },
     height: { type: Number, required: true, min: 0 },
     name: { type: String, trim: true },
+    icon: { type: String, enum: WALL_ICONS },
     shape: { type: String, enum: WALL_SHAPES },
     rotation: { type: Number, enum: WALL_ROTATIONS },
     corners: { type: wallCornersSchema },
@@ -41,7 +72,7 @@ const floorWallSchema = new Schema(
 
 /**
  * Zona del plano (pestaña de recepción).
- * Slug y nombre son datos en Mongo: se pueden crear/editar, no van fijados a interior/terraza.
+ * Hay una por cada valor de {@link ZONE_SLUGS}; guarda los muros de esa zona.
  */
 const zoneSchema = new Schema(
   {
@@ -51,6 +82,7 @@ const zoneSchema = new Schema(
       unique: true,
       trim: true,
       lowercase: true,
+      enum: ZONE_SLUGS,
     },
     name: { type: String, required: true, trim: true },
     sortOrder: { type: Number, required: true, default: 0 },

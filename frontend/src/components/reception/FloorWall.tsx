@@ -6,8 +6,8 @@ import {
   type PointerEvent,
   type RefObject,
 } from "react";
-import { BrickWall } from "lucide-react";
 import { EDIT_SNAP_PX } from "../../constants/floorPlan";
+import { WALL_ICON_CATALOG } from "../../constants/wallIcons";
 import type {
   FloorWallData,
   WallCornerKind,
@@ -159,7 +159,8 @@ export const FloorWall = ({
   const corners = wall.corners ?? DEFAULT_CORNERS;
   const rotation: WallRotation = wall.rotation ?? 0;
   const label = (wall.name?.trim() ?? "").toUpperCase();
-  const showIcon = label.length === 0;
+  const iconEntry = wall.icon ? WALL_ICON_CATALOG[wall.icon] : null;
+  const WallIcon = iconEntry?.icon;
 
   const wallRef = useRef<HTMLButtonElement>(null);
   const [boxPx, setBoxPx] = useState({ w: 0, h: 0 });
@@ -494,7 +495,7 @@ export const FloorWall = ({
       }
       onPointerDown={startMove}
       onClick={(e) => e.stopPropagation()}
-      aria-label={label || "Muro"}
+      aria-label={label || iconEntry?.label || "Muro"}
       aria-pressed={selected}
     >
       <div
@@ -512,21 +513,23 @@ export const FloorWall = ({
               shape === "circle" ? undefined : `rotate(${-rotation}deg)`,
           }}
         >
-          {showIcon ? (
-            <BrickWall
-              className="size-6 sm:size-7"
-              strokeWidth={1.75}
-              style={{ color: WALL_TEXT }}
-              aria-hidden
-            />
-          ) : (
-            <span
-              className="max-w-full truncate text-center text-[13px] font-black tracking-tight uppercase"
-              style={{ color: WALL_TEXT }}
-            >
-              {label}
-            </span>
-          )}
+          <div className="flex max-w-full min-w-0 items-center justify-center gap-1.5">
+            {WallIcon && (
+              <WallIcon
+                className={label ? "size-5 shrink-0" : "size-6 shrink-0 sm:size-7"}
+                strokeWidth={1.75}
+                style={{ color: WALL_TEXT }}
+              />
+            )}
+            {label && (
+              <span
+                className="min-w-0 truncate text-center text-[13px] font-black tracking-tight uppercase"
+                style={{ color: WALL_TEXT }}
+              >
+                {label}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
