@@ -5,7 +5,7 @@ import {
   Shield,
   type LucideIcon,
 } from "lucide-react";
-import type { StaffRole } from "../services/authService";
+import type { StaffRole } from "../types/staff";
 
 export const STAFF_ROLE_LABELS: Record<StaffRole, string> = {
   recepcion: "Recepción",

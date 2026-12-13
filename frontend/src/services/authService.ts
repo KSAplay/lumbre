@@ -1,6 +1,5 @@
 import { apiRequest, setStaffSession, setStaffToken } from "../config/api";
-
-export type StaffRole = "recepcion" | "cocina" | "camarero" | "backoffice";
+import type { StaffRole } from "../types/staff";
 
 export type PinAuthStaff = {
   id: string;

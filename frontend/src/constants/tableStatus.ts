@@ -10,16 +10,24 @@ import {
 } from "lucide-react";
 import type { TableStatus } from "../types/table";
 
-/** Hex base = variables --color-table-* de index.css */
-export const TABLE_STATUS_HEX: Record<TableStatus, string> = {
-  libre: "#7cbf9e",
-  decidiendo: "#f4a981",
-  esperando: "#e56b6b",
-  servido: "#649fe3",
-  cuenta: "#9c8ed3",
-  limpiando: "#d5d5d5",
-  reservada: "#f2cc8f",
+/** Color base de cada estado para estilos en línea: variables `--color-table-*` de index.css. */
+export const TABLE_STATUS_COLOR: Record<TableStatus, string> = {
+  libre: "var(--color-table-libre)",
+  decidiendo: "var(--color-table-decidiendo)",
+  esperando: "var(--color-table-esperando)",
+  servido: "var(--color-table-servido)",
+  cuenta: "var(--color-table-cuenta)",
+  limpiando: "var(--color-table-limpiando)",
+  reservada: "var(--color-table-reservada)",
 };
+
+/** Estados con visita abierta, en los que la carta del cliente funciona (`OCCUPIED_STATUSES` del backend). */
+export const OCCUPIED_STATUSES: ReadonlySet<TableStatus> = new Set([
+  "decidiendo",
+  "esperando",
+  "servido",
+  "cuenta",
+]);
 
 export const TABLE_STATUS_LABELS: Record<TableStatus, string> = {
   libre: "Libre",

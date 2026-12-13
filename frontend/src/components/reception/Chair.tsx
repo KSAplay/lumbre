@@ -112,8 +112,7 @@ export const Chair = ({
       >
         <path
           d={annularSectorAtAngle(0, tableRadius, gap, depth, width)}
-          fill={color}
-          stroke={color}
+          style={{ fill: color, stroke: color }}
           strokeWidth={1.75}
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -141,7 +140,7 @@ export const Chair = ({
         viewBox={`0 0 ${w} ${h}`}
         className="overflow-visible"
       >
-        <path d={softRectPath(w, h)} fill={color} />
+        <path d={softRectPath(w, h)} style={{ fill: color }} />
       </svg>
     </div>
   );

@@ -23,29 +23,14 @@ export function parseHex(hex: string): { r: number; g: number; b: number } | nul
 }
 
 /**
- * Convierte { r, g, b } a hexadecimal
- * @param r - El valor rojo (0-255)
- * @param g - El valor verde (0-255)
- * @param b - El valor azul (0-255)
- * @returns El color en formato hexadecimal
+ * Oscurece un color CSS mezclándolo con negro mediante `color-mix`.
+ * Admite cualquier valor CSS, incluidas las variables del tema (`var(--color-*)`).
+ *
+ * @param color - Color CSS de partida.
+ * @param amount - Proporción de negro entre 0 y 1 (0.25 = 25 % más oscuro); por defecto 0.25.
+ * @returns Expresión `color-mix(...)` para usar en estilos en línea.
  */
-function toHex(r: number, g: number, b: number): string {
-  const c = (n: number) =>
-    Math.max(0, Math.min(255, Math.round(n)))
-      .toString(16)
-      .padStart(2, "0");
-  return `#${c(r)}${c(g)}${c(b)}`;
-}
-
-/**
- * Oscurece un color hexadecimal.
- * @param hex - El color en formato hexadecimal
- * @param amount 0–1 (p. ej. 0.25 = 25% más oscuro hacia negro)
- * @returns El color oscurecido en formato hexadecimal
- */
-export function darkenColor(hex: string, amount = 0.25): string {
-  const rgb = parseHex(hex);
-  if (!rgb) return hex;
-  const t = Math.max(0, Math.min(1, amount));
-  return toHex(rgb.r * (1 - t), rgb.g * (1 - t), rgb.b * (1 - t));
+export function darkenColor(color: string, amount = 0.25): string {
+  const percent = Math.round(Math.max(0, Math.min(1, amount)) * 100);
+  return `color-mix(in srgb, ${color}, black ${percent}%)`;
 }

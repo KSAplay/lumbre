@@ -1,4 +1,5 @@
-import type { StaffRole } from "../services/authService";
+/** Rol del personal; coincide con `STAFF_ROLES` del backend. */
+export type StaffRole = "recepcion" | "cocina" | "camarero" | "backoffice";
 
 export type StaffMember = {
   id: string;

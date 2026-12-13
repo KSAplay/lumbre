@@ -1,6 +1,7 @@
 import { Order } from "../models/Order.js";
 import { Shift } from "../models/Shift.js";
 import { TablePayment } from "../models/TablePayment.js";
+import { roundCurrency } from "./money.js";
 
 export type ProductSales = {
   dishCode: number;
@@ -17,10 +18,6 @@ export type SalesSummary = {
   /** Ordenados por unidades vendidas, de mayor a menor. */
   products: ProductSales[];
 };
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
 
 /**
  * Calcula la recaudación y los productos cobrados en un intervalo.
@@ -42,7 +39,7 @@ export async function computeSalesSummary(
     Order.find({ paidAt: range, status: { $ne: "cancelado" } }).lean(),
   ]);
 
-  const totalRevenue = round2(payments.reduce((sum, p) => sum + p.total, 0));
+  const totalRevenue = roundCurrency(payments.reduce((sum, p) => sum + p.total, 0));
   const tablesPaid = payments.length;
   const guestsServed = payments.reduce((sum, p) => sum + (p.guestCount ?? 0), 0);
 
@@ -56,7 +53,7 @@ export async function computeSalesSummary(
         revenue: 0,
       };
       current.quantity += item.quantity;
-      current.revenue = round2(current.revenue + item.price * item.quantity);
+      current.revenue = roundCurrency(current.revenue + item.price * item.quantity);
       byCode.set(item.dishCode, current);
     }
   }
@@ -69,7 +66,7 @@ export async function computeSalesSummary(
     totalRevenue,
     tablesPaid,
     guestsServed,
-    averageTicket: tablesPaid > 0 ? round2(totalRevenue / tablesPaid) : 0,
+    averageTicket: tablesPaid > 0 ? roundCurrency(totalRevenue / tablesPaid) : 0,
     products,
   };
 }
