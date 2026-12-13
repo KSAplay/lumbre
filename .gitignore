@@ -39,19 +39,21 @@ lerna-debug.log*
 
 # -----------------------------------------------------------------------------
 # Backend: subidas de multer (runtime)
-# Se conserva la estructura y las imágenes seed de platos y staff (demo / seed).
+# Se conservan las imágenes del seed de platos y staff (nombres con texto).
+# Las subidas reales se nombran `<timestamp>-<aleatorio>.ext` y se ignoran.
 # -----------------------------------------------------------------------------
 backend/uploads/**
-!backend/uploads/.gitkeep
 !backend/uploads/dishes/
 !backend/uploads/dishes/**
 !backend/uploads/staff/
 !backend/uploads/staff/**
+backend/uploads/*/[0-9]*
 
 # -----------------------------------------------------------------------------
 # Editor e IDE
 # -----------------------------------------------------------------------------
 .cursorrules
+CLAUDE.md
 .vscode/*
 !.vscode/extensions.json
 .idea/
