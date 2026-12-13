@@ -25,9 +25,9 @@ export function mediaUrl(path: string | null | undefined): string {
   return `${API_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
-/** Clave del token de staff en el localStorage. */
+/** Clave del token de staff en el sessionStorage. */
 const TOKEN_KEY = "lumbre_staff_token";
-/** Clave del perfil de staff en el localStorage. */
+/** Clave del perfil de staff en el sessionStorage. */
 const STAFF_PROFILE_KEY = "lumbre_staff_profile";
 
 /** Perfil de staff. */
@@ -104,20 +104,43 @@ export function apiHeaders(init?: HeadersInit): Headers {
 }
 
 /**
- * Realiza una petición HTTP a la API y devuelve el resultado en formato JSON.
- * @param path - Ruta de la API.
- * @param init - Opciones de la petición.
- * @returns Respuesta de la API en formato JSON.
- * @throws Error si la respuesta no es OK.
+ * Cierra la sesión local y vuelve al login cuando el servidor rechaza el token
+ * (sesión caducada, empleado desactivado). No actúa sobre el propio login ni
+ * sin sesión guardada, para no interferir con la carta del cliente.
+ *
+ * @param path - Ruta de la API que ha respondido 401.
  */
-export async function apiRequest<T>(
-  path: string,
-  init?: RequestInit,
-): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers: apiHeaders(init?.headers),
-  });
+function expireSessionOnUnauthorized(path: string): void {
+  if (path.startsWith("/auth/") || !getStaffToken()) return;
+  clearStaffToken();
+  window.location.replace("/login");
+}
+
+/** Error de una respuesta HTTP no satisfactoria; conserva el código de estado. */
+export class ApiError extends Error {
+  /** Código de estado HTTP de la respuesta. */
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+/**
+ * Lanza la petición y convierte la respuesta en JSON o en {@link ApiError}.
+ *
+ * Usa el `message` del cuerpo de error si el backend lo envía. Un 401 cierra
+ * la sesión local del personal.
+ *
+ * @param path - Ruta de la API.
+ * @param init - Opciones de la petición, con las cabeceras ya preparadas.
+ * @returns Cuerpo de la respuesta en formato JSON.
+ * @throws ApiError si la respuesta no es OK.
+ */
+async function sendRequest<T>(path: string, init: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, init);
 
   if (!response.ok) {
     let message = `Error HTTP ${response.status}`;
@@ -127,7 +150,8 @@ export async function apiRequest<T>(
     } catch {
       /* Ignora el error si no se puede parsear el cuerpo de la respuesta. */
     }
-    throw new Error(message);
+    if (response.status === 401) expireSessionOnUnauthorized(path);
+    throw new ApiError(message, response.status);
   }
 
   return response.json() as Promise<T>;
@@ -135,42 +159,42 @@ export async function apiRequest<T>(
 
 /**
  * Realiza una petición HTTP a la API y devuelve el resultado en formato JSON.
+ * @param path - Ruta de la API.
+ * @param init - Opciones de la petición.
+ * @returns Respuesta de la API en formato JSON.
+ * @throws ApiError si la respuesta no es OK.
+ */
+export async function apiRequest<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
+  return sendRequest<T>(path, {
+    ...init,
+    headers: apiHeaders(init?.headers),
+  });
+}
+
+/**
+ * Envía un formulario multipart a la API y devuelve el resultado en formato JSON.
  * No fija `Content-Type`: el navegador añade el boundary.
  * @param path - Ruta de la API.
  * @param form - FormData a enviar.
- * @param init - Opciones de la petición.
+ * @param init - Opciones de la petición; el método por defecto es POST.
  * @returns Respuesta de la API en formato JSON.
- * @throws Error si la respuesta no es ok.
+ * @throws ApiError si la respuesta no es OK.
  */
 export async function apiFormRequest<T>(
   path: string,
   form: FormData,
   init?: Omit<RequestInit, "body">,
 ): Promise<T> {
-  const headers = new Headers(init?.headers);
+  const headers = apiHeaders(init?.headers);
   headers.delete("Content-Type");
-  const token = getStaffToken();
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
 
-  const response = await fetch(`${API_BASE}${path}`, {
+  return sendRequest<T>(path, {
     method: "POST",
     ...init,
     headers,
     body: form,
   });
-
-  if (!response.ok) {
-    let message = `Error HTTP ${response.status}`;
-    try {
-      const body = (await response.json()) as { message?: string };
-      if (body.message) message = body.message;
-    } catch {
-      /* ignore */
-    }
-    throw new Error(message);
-  }
-
-  return response.json() as Promise<T>;
 }

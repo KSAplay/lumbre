@@ -2,15 +2,30 @@ import type { Request, Response } from "express";
 import { Staff } from "../models/Staff.js";
 import { HttpError } from "../utils/httpError.js";
 import { signStaffToken } from "../utils/jwt.js";
+import {
+  assertLoginAllowed,
+  clearLoginAttempts,
+  registerFailedLogin,
+} from "../utils/loginAttempts.js";
 import { verifyPin } from "../utils/password.js";
 import { redirectPathForRole } from "../utils/staffRedirect.js";
 
 /**
  * Valida el PIN del personal y emite JWT + ruta de panel.
  *
+ * Solo admiten acceso los empleados activos. Tras varios PIN incorrectos seguidos
+ * desde una misma IP, el login se bloquea un tiempo (véase `loginAttempts`).
+ *
  * Body: `{ pin: string }`
+ *
+ * @throws HttpError 400 si el PIN no tiene 4 dígitos.
+ * @throws HttpError 401 si el PIN no corresponde a ningún empleado activo.
+ * @throws HttpError 429 si la dirección está bloqueada por demasiados intentos.
  */
 export async function loginWithPin(req: Request, res: Response): Promise<void> {
+  const clientKey = req.ip ?? "desconocida";
+  assertLoginAllowed(clientKey);
+
   const pin =
     typeof req.body?.pin === "string" ? req.body.pin.trim() : "";
 
@@ -31,9 +46,11 @@ export async function loginWithPin(req: Request, res: Response): Promise<void> {
   }
 
   if (!matched) {
+    registerFailedLogin(clientKey);
     throw new HttpError(401, "PIN incorrecto");
   }
 
+  clearLoginAttempts(clientKey);
   const token = signStaffToken(String(matched._id), matched.role);
 
   res.json({

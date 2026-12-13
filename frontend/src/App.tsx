@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route } from "react-router";
+import { ProtectedRoute } from "./components/ui/ProtectedRoute";
 import { ClockFormatSync } from "./components/ui/ClockFormatSync";
 import { ToastProvider } from "./components/ui/ToastProvider";
 import { CustomerMenuView } from "./views/customer/CustomerMenuView";
@@ -21,11 +22,39 @@ export default function App() {
           <Route path="/login" element={<LoginView />} />
           <Route path="/mesa/:tableId" element={<CustomerMenuView />} />
 
-          {/* Rutas de administración */}
-          <Route path="/admin" element={<AdminDashboardView />} />
-          <Route path="/camarero" element={<WaiterView />} />
-          <Route path="/recepcion" element={<ReceptionDashboardView />} />
-          <Route path="/cocina" element={<KitchenKDSView />} />
+          {/* Rutas del personal: exigen sesión y el rol de cada panel */}
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute role="backoffice">
+                <AdminDashboardView />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/camarero"
+            element={
+              <ProtectedRoute role="camarero">
+                <WaiterView />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/recepcion"
+            element={
+              <ProtectedRoute role="recepcion">
+                <ReceptionDashboardView />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/cocina"
+            element={
+              <ProtectedRoute role="cocina">
+                <KitchenKDSView />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Ruta de error 404 */}
           <Route path="*" element={<NotFoundView />} />

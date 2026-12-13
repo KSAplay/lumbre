@@ -12,23 +12,28 @@ import {
   sendManualRound,
   sendRound,
 } from "../controllers/order.controller.js";
-import { authMiddleware } from "../middleware/auth.middleware.js";
+import { authMiddleware, requireRole } from "../middleware/auth.middleware.js";
 
 const tableRouter = Router();
+const receptionOnly = [authMiddleware, requireRole("recepcion")] as const;
+const floorStaff = [
+  authMiddleware,
+  requireRole("recepcion", "camarero"),
+] as const;
 
-tableRouter.get("/plano", (req, res, next) => {
+tableRouter.get("/plano", ...floorStaff, (req, res, next) => {
   void getFloorPlan(req, res).catch(next);
 });
 
-tableRouter.put("/plano", authMiddleware, (req, res, next) => {
+tableRouter.put("/plano", ...receptionOnly, (req, res, next) => {
   void putFloorPlan(req, res).catch(next);
 });
 
-tableRouter.post("/mesas/liberar-limpias", authMiddleware, (req, res, next) => {
+tableRouter.post("/mesas/liberar-limpias", ...receptionOnly, (req, res, next) => {
   void releaseCleaningTables(req, res).catch(next);
 });
 
-tableRouter.post("/mesas/:id/estado", authMiddleware, (req, res, next) => {
+tableRouter.post("/mesas/:id/estado", ...floorStaff, (req, res, next) => {
   void updateTableStatus(req, res).catch(next);
 });
 
@@ -48,8 +53,13 @@ tableRouter.post("/mesas/:id/rondas", (req, res, next) => {
   void sendRound(req, res).catch(next);
 });
 
-tableRouter.post("/mesas/:id/rondas/manual", authMiddleware, (req, res, next) => {
-  void sendManualRound(req, res).catch(next);
-});
+tableRouter.post(
+  "/mesas/:id/rondas/manual",
+  authMiddleware,
+  requireRole("camarero"),
+  (req, res, next) => {
+    void sendManualRound(req, res).catch(next);
+  },
+);
 
 export default tableRouter;

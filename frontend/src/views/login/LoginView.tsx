@@ -1,15 +1,18 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { Delete } from "lucide-react";
+import { ApiError } from "../../config/api";
 import { authenticatePin } from "../../services/authService";
 import { useToast } from "../../components/ui/useToast";
 import { LiveDateTime } from "../../components/ui/LiveDateTime";
 import { LumbreLogo } from "../../components/ui/LumbreLogo";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 
 const PIN_LENGTH = 4;
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 
 export const LoginView = () => {
+  useDocumentTitle("Acceso del personal");
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [pin, setPin] = useState("");
@@ -31,16 +34,18 @@ export const LoginView = () => {
       navigate(result.redirectPath, { replace: true });
     } catch (error) {
       /** `fetch` rechaza con `TypeError` cuando no hay respuesta del servidor.
-       *  Si no hay conexión, se muestra un mensaje de error.
-       *  Si el PIN es incorrecto, se muestra un mensaje de error.
-       *  Si el PIN es correcto, se redirige al panel correspondiente.
+       *  Un 429 indica que el acceso está bloqueado por demasiados intentos y
+       *  trae el mensaje que debe leer el usuario.
        */
       const serverUnreachable = error instanceof TypeError;
+      const locked = error instanceof ApiError && error.status === 429;
       setShake(true);
       showToast({
         message: serverUnreachable
           ? "No hay conexión con el servidor. Inténtalo más tarde."
-          : "PIN incorrecto. Inténtalo de nuevo.",
+          : locked
+            ? error.message
+            : "PIN incorrecto. Inténtalo de nuevo.",
         tone: "terracotta",
         position: "top-center",
       });

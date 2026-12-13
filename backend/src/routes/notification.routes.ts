@@ -3,15 +3,16 @@ import {
   listNotifications,
   markNotificationRead,
 } from "../controllers/notification.controller.js";
-import { authMiddleware } from "../middleware/auth.middleware.js";
+import { authMiddleware, requireRole } from "../middleware/auth.middleware.js";
 
 const notificationRouter = Router();
+const waiterOnly = [authMiddleware, requireRole("camarero")] as const;
 
-notificationRouter.get("/", authMiddleware, (req, res, next) => {
+notificationRouter.get("/", ...waiterOnly, (req, res, next) => {
   void listNotifications(req, res).catch(next);
 });
 
-notificationRouter.patch("/:id/leer", authMiddleware, (req, res, next) => {
+notificationRouter.patch("/:id/leer", ...waiterOnly, (req, res, next) => {
   void markNotificationRead(req, res).catch(next);
 });
 
