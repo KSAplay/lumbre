@@ -42,7 +42,7 @@ function syncListener() {
 
 /**
  * Cierra solo la capa superior al pulsar Escape.
- * Si hay varias abiertas, se retira la que se mostró más tarde: una confirmación
+ * Si hay varias abiertas, se retira la que se abrió más tarde: una confirmación
  * o un desplegable encima de un modal, antes que el modal.
  *
  * @param active - Si la capa está abierta. En la animación de salida debe ser false.
@@ -50,15 +50,6 @@ function syncListener() {
  */
 export function useEscapeDismiss(active: boolean, onDismiss: () => void): void {
   const onDismissRef = useRef(onDismiss);
-  const orderRef = useRef(0);
-  const wasActiveRef = useRef(false);
-
-  /** El orden se fija al abrirse: el render del padre ocurre antes que el del hijo. */
-  if (active && !wasActiveRef.current) {
-    nextOrder += 1;
-    orderRef.current = nextOrder;
-  }
-  wasActiveRef.current = active;
 
   useEffect(() => {
     onDismissRef.current = onDismiss;
@@ -67,8 +58,9 @@ export function useEscapeDismiss(active: boolean, onDismiss: () => void): void {
   useEffect(() => {
     if (!active) return;
 
+    nextOrder += 1;
     const entry: EscapeEntry = {
-      order: orderRef.current,
+      order: nextOrder,
       dismiss: () => onDismissRef.current(),
     };
     entries.push(entry);
