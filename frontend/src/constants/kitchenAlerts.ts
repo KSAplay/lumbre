@@ -4,9 +4,9 @@ import type { ToastTone } from "../components/ui/Toast";
 import type { KitchenAlertType } from "../types/kitchen";
 
 type KitchenAlertConfig = {
-  /** Texto bajo el botón del modal */
+  /** Texto bajo el botÃ³n del modal */
   label: string;
-  /** Texto corto de la pestaña sobre el ticket */
+  /** Texto corto de la pestaÃ±a sobre el ticket */
   tabLabel: string;
   icon: LucideIcon;
   bg: string;
